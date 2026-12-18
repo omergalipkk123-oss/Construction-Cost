@@ -55,6 +55,11 @@ export default async function ExpenseDetailPage({ params }: PageProps<"/projects
           <PaymentOrKindBadge kind={expense.kind} status={expense.paymentStatus} overdue={overdue} />
           {expense.kind === "ADVANCE" && <Badge variant="secondary">Avans</Badge>}
           {expense.splitGroupId && <Badge variant="secondary">Ortak fatura</Badge>}
+          {expense.barterContractId && (
+            <Badge asChild variant="secondary">
+              <Link href={`/projects/${projectId}/sales/${expense.barterContractId}`}>Takas mahsubu · kasadan çıkmaz</Link>
+            </Badge>
+          )}
         </div>
       </PageHeader>
 

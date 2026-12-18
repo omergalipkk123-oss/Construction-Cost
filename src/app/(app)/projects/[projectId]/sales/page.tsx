@@ -45,6 +45,7 @@ export default async function SalesPage({ params, searchParams }: PageProps<"/pr
           collected: r.contract.state.collected.toString(),
           remaining: r.contract.state.remaining.toString(),
           overdue: r.contract.state.overdue.toString(),
+          barter: r.contract.state.barter.remaining.toString(),
           date: r.contract.date.toISOString(),
         }
       : null,
@@ -72,7 +73,8 @@ export default async function SalesPage({ params, searchParams }: PageProps<"/pr
             <Figure label="Boş" value={String(s.available)} />
             <Figure label="Satıldı" value={String(s.sold)} />
             <Figure label="Tahsil edilen" value={formatMoney(s.collectedTry)} />
-            <Figure label="Kalan alacak" value={formatMoney(s.remainingTry)} tone={s.overdueTry.gt(0) ? "warn" : undefined} note={s.overdueTry.gt(0) ? `${formatMoney(s.overdueTry)} gecikmiş` : "Gecikme yok"} />
+            <Figure label={s.barterCount > 0 ? "Kalan alacak (nakit)" : "Kalan alacak"} value={formatMoney(s.remainingTry)} tone={s.overdueTry.gt(0) ? "warn" : undefined} note={s.overdueTry.gt(0) ? `${formatMoney(s.overdueTry)} gecikmiş` : "Gecikme yok"} />
+            {s.barterCount > 0 && <Figure label="Takas bakiyesi" value={formatMoney(s.barterRemainingTry)} note={`${s.barterCount} satış · işle kapatılacak, kasaya girmez`} />}
             <MoreFigures>
             <Figure label="Rezerve" value={String(s.reserved)} />
             <Figure label="Arsa sahibi" value={String(s.landowner)} note="Satışa kapalı" />

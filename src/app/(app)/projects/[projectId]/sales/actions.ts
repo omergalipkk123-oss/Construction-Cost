@@ -1,15 +1,18 @@
 "use server";
 
+import Decimal from "decimal.js";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { optionalDate, optionalDecimalValue, optionalText, requiredDate, requiredDecimal, requiredText } from "@/lib/validation/fields";
 import { toActionResult } from "@/server/action-error";
 import {
+  addBarterSettlement,
   addCollection,
   cancelContract,
   cancelReservation,
   createReservation,
   createSale,
+  deleteBarterSettlement,
   deleteCollection,
   deleteCustomer,
   saveCustomer,
@@ -114,10 +117,11 @@ export async function createSaleAction(projectId: string, input: unknown) {
         agent: optionalText(200),
         commissionAmount: optionalDecimalValue("Komisyon"),
         notes: optionalText(1000),
-        installments: z.array(installmentSchema).min(1, "Ödeme planı boş.").max(240),
+        barterAmount: optionalDecimalValue("Takas tutarı"),
+        installments: z.array(installmentSchema).max(240),
       })
       .parse(input);
-    const contractId = await createSale(id.parse(projectId), data);
+    const contractId = await createSale(id.parse(projectId), { ...data, barterAmount: data.barterAmount ?? new Decimal(0) });
     refresh(projectId);
     return ok({ id: contractId });
   } catch (error) {
@@ -127,7 +131,8 @@ export async function createSaleAction(projectId: string, input: unknown) {
 
 export async function updatePlanAction(projectId: string, contractId: string, input: unknown) {
   try {
-    await updatePlan(id.parse(projectId), id.parse(contractId), z.array(installmentSchema).min(1).max(240).parse(input));
+    const data = z.object({ installments: z.array(installmentSchema).max(240), barterAmount: optionalDecimalValue("Takas tutarı") }).parse(input);
+    await updatePlan(id.parse(projectId), id.parse(contractId), data.installments, data.barterAmount ?? new Decimal(0));
     refresh(projectId);
     return ok();
   } catch (error) {
@@ -201,6 +206,35 @@ export async function setChequeStatusAction(projectId: string, collectionId: str
 export async function deleteCollectionAction(projectId: string, collectionId: string) {
   try {
     await deleteCollection(id.parse(projectId), id.parse(collectionId));
+    refresh(projectId);
+    return ok();
+  } catch (error) {
+    return toActionResult(error);
+  }
+}
+
+export async function addBarterSettlementAction(projectId: string, contractId: string, input: unknown) {
+  try {
+    const data = z
+      .object({
+        date: requiredDate("Tarih"),
+        amount: requiredDecimal("Tutar", { positive: true }),
+        costItemId: z.string({ error: "Maliyet kalemini seçin." }).min(1, "Maliyet kalemini seçin."),
+        blockId: optionalText(100),
+        description: requiredText("Yapılan iş", 300),
+      })
+      .parse(input);
+    await addBarterSettlement(id.parse(projectId), id.parse(contractId), data);
+    refresh(projectId);
+    return ok();
+  } catch (error) {
+    return toActionResult(error);
+  }
+}
+
+export async function deleteBarterSettlementAction(projectId: string, expenseId: string) {
+  try {
+    await deleteBarterSettlement(id.parse(projectId), id.parse(expenseId));
     refresh(projectId);
     return ok();
   } catch (error) {

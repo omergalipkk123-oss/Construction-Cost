@@ -266,7 +266,12 @@ program yine tarayıcıdan kullanılır.
   açılamaz; satış iptal edilince bölüm yeniden satışa açılır.
 - **Ödeme planı:** “Planı oluştur” peşinat, anahtar teslim ve kredi düşüldükten sonra kalanı eşit
   taksitlere böler (kuruş farkı son taksitte); satırlar elle düzenlenebilir, ara ödeme eklenebilir.
-  Plan toplamı KDV dahil satış tutarına eşit olmalıdır.
+  Plan toplamı KDV dahil satış tutarına (takas varsa nakit kısmına) eşit olmalıdır.
+- **Takas (barter):** alıcı bedelin bir kısmını para yerine iş yaparak (malzeme, işçilik) ödeyecekse satışta
+  veya “Planı düzenle”de **Takas tutarı** girilir (yalnızca TL satışlar). Takas kısmı ödeme planına, kalan alacağa
+  ve beklenen tahsilata girmez; satış gelirine girer. Alıcı iş yaptıkça sözleşme sayfasında **Takas mahsubu gir**:
+  iş seçilen maliyet kalemine “ödendi” harcama olarak yazılır ve takas bakiyesinden düşer. Kasadan para çıkmadığı
+  için nakit akışında gider sayılmaz. Satışlar ekranında toplam **takas bakiyesi** görünür.
 - **Tahsilat:** en eski vadeli taksitten başlayarak dağıtılır (kısmi ödeme olur). Çek / senet
   “portföyde” kaydedilir; **tahsil edildi** işaretlenince tahsilata sayılır, karşılıksız çıkarsa
   sayılmaz. Çekle karşılanan taksit gecikmiş sayılmaz (“çek / senette”), kalan alacak ise çek tahsil

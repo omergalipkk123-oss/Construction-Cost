@@ -21,7 +21,7 @@ const toDec = (v: string) => {
 };
 
 /** Ödeme planı: hızlı oluşturucu (peşinat + eşit taksit + sabit ödemeler) ve satır satır düzenleme. */
-export function PlanEditor({ rows, onChange, total, currency, startDate, error }: { rows: PlanRowInput[]; onChange: (rows: PlanRowInput[]) => void; total: Decimal; currency: string; startDate: string; error?: string }) {
+export function PlanEditor({ rows, onChange, total, currency, startDate, error, totalLabel = "satış (KDV dahil)" }: { rows: PlanRowInput[]; onChange: (rows: PlanRowInput[]) => void; total: Decimal; currency: string; startDate: string; error?: string; totalLabel?: string }) {
   const firstOfNext = dateToDateInput(addMonths(dateInputToDate(startDate) ?? new Date(), 1));
   const [gen, setGen] = useState({ down: "", downDate: startDate, count: "12", first: firstOfNext, interval: "1", keyAmount: "", keyDate: "", loanAmount: "", loanDate: "" });
   const [genError, setGenError] = useState<string | null>(null);
@@ -139,11 +139,27 @@ export function PlanEditor({ rows, onChange, total, currency, startDate, error }
           Satır ekle
         </Button>
         <p className={cn("text-sm tabular-nums", diff.isZero() ? "text-emerald-700" : "text-destructive")}>
-          Plan toplamı {formatMoney(sum, currency)} / satış (KDV dahil) {formatMoney(total, currency)}
+          Plan toplamı {formatMoney(sum, currency)} / {totalLabel} {formatMoney(total, currency)}
           {!diff.isZero() && ` · fark ${formatMoney(diff, currency)}`}
         </p>
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
+    </div>
+  );
+}
+
+/** Takas (barter) tutarı: bedelin alıcının yapacağı işle kapatılacak kısmı; ödeme planına girmez. */
+export function BarterField({ id, value, onChange, error, total }: { id: string; value: string; onChange: (value: string) => void; error?: string; total: Decimal }) {
+  const barter = toDec(value);
+  return (
+    <div className="grid grid-cols-1 items-end gap-3 rounded-lg border border-dashed p-3 sm:grid-cols-[minmax(0,16rem)_1fr]">
+      <FormField id={id} label="Takas tutarı (TL, KDV dahil)" error={error}>
+        <Input id={id} inputMode="decimal" value={value} placeholder="0" onChange={(e) => onChange(e.target.value)} />
+      </FormField>
+      <p className="text-xs text-muted-foreground">
+        Alıcı bedelin bir kısmını para yerine iş yaparak (malzeme, işçilik) ödeyecekse bu kısmı girin. Takas kısmı ödeme planına ve beklenen tahsilata girmez; alıcı iş yaptıkça sözleşme sayfasından “Takas mahsubu” girilir.
+        {barter.gt(0) && ` Nakit kısım: ${formatMoney(Decimal.max(total.minus(barter), 0))}.`}
+      </p>
     </div>
   );
 }

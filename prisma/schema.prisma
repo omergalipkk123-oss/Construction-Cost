@@ -464,6 +464,8 @@ model Expense {
   transferId        String?
   /// Makine puantajından gelen iç maliyet (MACHINE)
   machineUsageId    String?        @unique
+  /// Takas mahsubu: bu iş, bağlı satış sözleşmesindeki takas bakiyesinden düşülür (kasadan para çıkmaz)
+  barterContractId  String?
   /// Kütüphane malzemesi (fatura fiyatı kütüphaneye buradan yansır)
   resourceId        String?
   /// Silinen kayıt (kayıt tutulur, listelerde görünmez)
@@ -485,6 +487,7 @@ model Expense {
   transfer        MaterialTransfer?    @relation(fields: [transferId], references: [id], onDelete: Restrict)
   machineUsage    MachineUsage?        @relation(fields: [machineUsageId], references: [id], onDelete: Restrict)
   resource        Resource?            @relation(fields: [resourceId], references: [id], onDelete: SetNull)
+  barterContract  SaleContract?        @relation("ExpenseBarterContract", fields: [barterContractId], references: [id], onDelete: Restrict)
   documents       Document[]
 
   @@index([projectId, date])
@@ -498,6 +501,7 @@ model Expense {
   @@index([contractId])
   @@index([progressBillingId])
   @@index([resourceId])
+  @@index([barterContractId])
 }
 
 /// Belge (fiş/fatura fotoğrafı, PDF). Dosyanın kendisi depolama alanında (`uploads/`) durur.
@@ -1361,6 +1365,8 @@ model SaleContract {
   agent            String?
   /// Emlakçı komisyonu (TL)
   commissionAmount Decimal?   @db.Decimal(18, 2)
+  /// Takas (barter): bedelin nakit yerine alıcının yapacağı işle kapatılacak kısmı (KDV dahil, TL)
+  barterAmount     Decimal    @default(0) @db.Decimal(18, 2)
   status           SaleStatus @default(ACTIVE)
   cancelledAt      DateTime?
   cancelReason     String?
@@ -1369,12 +1375,14 @@ model SaleContract {
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt
 
-  project      Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  unit         Unit          @relation(fields: [unitId], references: [id], onDelete: Restrict)
-  customer     Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  createdBy    User?         @relation("SaleContractCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  installments Installment[]
-  collections  Collection[]
+  project        Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  unit           Unit          @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  customer       Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  createdBy      User?         @relation("SaleContractCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  installments   Installment[]
+  collections    Collection[]
+  /// Takas mahsupları: alıcının yaptığı işin maliyet kaydı (nakit çıkışı olmaz)
+  barterExpenses Expense[]     @relation("ExpenseBarterContract")
 
   @@index([projectId, status])
   @@index([unitId])

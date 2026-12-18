@@ -15,8 +15,8 @@ import { dateToDateInput, formatDateOnly, formatDateTime, formatMoney, formatNum
 import { CHEQUE_STATUS_LABELS, INSTALLMENT_KIND_LABELS, INSTALLMENT_STATE_LABELS, INSTALLMENT_STATE_STYLES } from "@/lib/sales/labels";
 import { cn } from "@/lib/utils";
 import { getAccess } from "@/server/access";
-import { getContract } from "@/server/sales";
-import { CancelContractButton, ChequeActions, CollectionButton, ContractInfoButton, DeleteCollectionButton, PlanEditButton } from "./contract-panels";
+import { getBarterOptions, getContract } from "@/server/sales";
+import { BarterSettlementButton, CancelContractButton, ChequeActions, CollectionButton, ContractInfoButton, DeleteBarterSettlementButton, DeleteCollectionButton, PlanEditButton } from "./contract-panels";
 
 export const metadata: Metadata = { title: "Satış sözleşmesi" };
 
@@ -31,6 +31,9 @@ export default async function ContractPage({ params }: PageProps<"/projects/[pro
   const today = dateToDateInput(new Date());
   const unit = c.unit;
   const cancelled = c.status === "CANCELLED";
+  const barter = state.barter;
+  const hasBarter = barter.agreed.gt(0) || c.barterExpenses.length > 0;
+  const barterOptions = hasBarter && data.canManage ? await getBarterOptions(projectId) : null;
 
   return (
     <>
@@ -63,12 +66,13 @@ export default async function ContractPage({ params }: PageProps<"/projects/[pro
       </PageHeader>
       <div className="grid grid-cols-1 gap-4">
         <Card className="py-4">
-          <CardContent className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+          <CardContent className={cn("grid grid-cols-2 gap-4 sm:grid-cols-3", hasBarter ? "lg:grid-cols-7" : "lg:grid-cols-6")}>
             <Figure label="Liste fiyatı" value={formatMoney(c.listPrice, cur)} note={Number(c.discount) > 0 ? `İndirim ${formatMoney(c.discount, cur)}` : undefined} />
             <Figure label="Satış fiyatı (KDV hariç)" value={formatMoney(c.salePrice, cur)} note={cur !== "TRY" ? `${formatMoney(c.salePriceTry)} · kur ${formatNumber(c.exchangeRate, 4)}` : undefined} />
             <Figure label={`KDV %${formatNumber(c.vatRate, 2)}`} value={formatMoney(c.vatAmount, cur)} note={`Toplam ${formatMoney(c.totalAmount, cur)}`} />
             <Figure label="Tahsil edilen" value={formatMoney(state.collected, cur)} note={state.pendingCheques.gt(0) ? `+ ${formatMoney(state.pendingCheques, cur)} çek / senet portföyde` : undefined} />
-            <Figure label="Kalan" value={formatMoney(state.remaining, cur)} tone={state.overdue.gt(0) ? "danger" : undefined} note={state.overdue.gt(0) ? `${formatMoney(state.overdue, cur)} gecikmiş` : state.nextDue ? `Sıradaki ${formatDateOnly(state.nextDue.dueDate)}` : "Tamamı ödendi"} />
+            {hasBarter && <Figure label="Takas bakiyesi" value={formatMoney(barter.remaining, cur)} note={`Anlaşılan ${formatMoney(barter.agreed, cur)} · kasaya girmez`} />}
+            <Figure label={hasBarter ? "Kalan (nakit)" : "Kalan"} value={formatMoney(state.remaining, cur)} tone={state.overdue.gt(0) ? "danger" : undefined} note={state.overdue.gt(0) ? `${formatMoney(state.overdue, cur)} gecikmiş` : state.nextDue ? `Sıradaki ${formatDateOnly(state.nextDue.dueDate)}` : "Tamamı ödendi"} />
             <Figure label="Emlakçı / komisyon" value={c.commissionAmount ? formatMoney(c.commissionAmount) : "—"} note={c.agent ?? undefined} />
           </CardContent>
         </Card>
@@ -79,7 +83,10 @@ export default async function ContractPage({ params }: PageProps<"/projects/[pro
           <Card className="gap-0 pb-0 lg:col-span-2">
             <CardHeader className="pb-4">
               <CardTitle>Ödeme planı</CardTitle>
-              <CardDescription>Tutarlar KDV dahil, {cur}. Tahsilatlar en eski vadeden başlayarak dağıtılır.</CardDescription>
+              <CardDescription>
+                Tutarlar KDV dahil, {cur}. Tahsilatlar en eski vadeden başlayarak dağıtılır.
+                {barter.agreed.gt(0) && ` Takas kısmı (${formatMoney(barter.agreed, cur)}) plana girmez.`}
+              </CardDescription>
               {data.canManage && (
                 <CardAction>
                   <PlanEditButton
@@ -88,6 +95,7 @@ export default async function ContractPage({ params }: PageProps<"/projects/[pro
                     total={c.totalAmount.toString()}
                     currency={cur}
                     startDate={dateToDateInput(c.date)}
+                    barterAmount={barter.agreed.gt(0) ? formatNumber(barter.agreed, 2) : ""}
                     rows={c.installments.map((i) => ({ dueDate: dateToDateInput(i.dueDate), amount: formatNumber(i.amount, 2), kind: i.kind, note: i.note ?? "" }))}
                   />
                 </CardAction>
@@ -151,6 +159,55 @@ export default async function ContractPage({ params }: PageProps<"/projects/[pro
             </CardContent>
           </Card>
         </div>
+
+        {hasBarter && (
+          <Card className="gap-0 pb-0">
+            <CardHeader className="pb-4">
+              <CardTitle>Takas (barter)</CardTitle>
+              <CardDescription>
+                Alıcı bu kısmı para yerine iş yaparak öder. Anlaşılan {formatMoney(barter.agreed, cur)} · işle kapatılan {formatMoney(barter.settled, cur)} · kalan{" "}
+                <strong className="text-foreground">{formatMoney(barter.remaining, cur)}</strong>
+                {barter.over.gt(0) && ` · anlaşılandan ${formatMoney(barter.over, cur)} fazla iş yapıldı`}. Mahsuplar maliyete yazılır, kasadan para çıkmaz.
+              </CardDescription>
+              {barterOptions && (
+                <CardAction>
+                  <BarterSettlementButton projectId={projectId} contractId={c.id} today={today} remaining={barter.remaining.toString()} options={barterOptions} />
+                </CardAction>
+              )}
+            </CardHeader>
+            {c.barterExpenses.length === 0 ? (
+              <CardContent className="pb-6 text-sm text-muted-foreground">Henüz takas mahsubu yok. Alıcı iş yaptıkça “Takas mahsubu gir” ile kaydedin.</CardContent>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table className="min-w-[640px]">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="pl-4">Tarih</TableHead>
+                      <TableHead>Yapılan iş</TableHead>
+                      <TableHead>Maliyet kalemi</TableHead>
+                      <TableHead className="text-right">Tutar</TableHead>
+                      <TableHead className="pr-4" />
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {c.barterExpenses.map((e) => (
+                      <TableRow key={e.id}>
+                        <TableCell className="pl-4 tabular-nums">{formatDateOnly(e.date)}</TableCell>
+                        <TableCell>
+                          {e.description?.split(" · ").slice(2).join(" · ") || e.description}
+                          <span className="block text-xs text-muted-foreground">{[e.block?.name, e.createdBy?.name].filter(Boolean).join(" · ")}</span>
+                        </TableCell>
+                        <TableCell>{e.costItem ? `${e.costItem.code} ${e.costItem.name}` : "—"}</TableCell>
+                        <TableCell className="text-right tabular-nums">{formatMoney(e.totalAmountTry)}</TableCell>
+                        <TableCell className="pr-4 text-right">{data.canManage && <DeleteBarterSettlementButton projectId={projectId} expenseId={e.id} />}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </Card>
+        )}
 
         <Card className="gap-0 pb-0">
           <CardHeader className="pb-4">

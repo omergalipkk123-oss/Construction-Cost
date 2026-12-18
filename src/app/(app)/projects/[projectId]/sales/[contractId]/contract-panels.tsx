@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BanIcon, CalendarCogIcon, CheckIcon, PencilIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react";
+import { ArrowLeftRightIcon, BanIcon, CalendarCogIcon, CheckIcon, PencilIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react";
 import { FormError, FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -9,9 +9,9 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useAction } from "@/components/use-action";
 import { PAYMENT_METHOD_LABELS } from "@/lib/expenses/labels";
-import { Decimal, formatMoney, formatNumber } from "@/lib/format";
-import { addCollectionAction, cancelContractAction, deleteCollectionAction, setChequeStatusAction, updateContractInfoAction, updatePlanAction } from "../actions";
-import { PlanEditor, type PlanRowInput } from "../plan-editor";
+import { Decimal, formatMoney, formatNumber, parseDecimalInput } from "@/lib/format";
+import { addBarterSettlementAction, addCollectionAction, cancelContractAction, deleteBarterSettlementAction, deleteCollectionAction, setChequeStatusAction, updateContractInfoAction, updatePlanAction } from "../actions";
+import { BarterField, PlanEditor, type PlanRowInput } from "../plan-editor";
 
 export function CollectionButton({ projectId, contractId, currency, today, suggestedAmount, rate, label = "Tahsilat gir", variant = "default" }: { projectId: string; contractId: string; currency: string; today: string; suggestedAmount: string | null; rate: string | null; label?: string; variant?: "default" | "outline" | "ghost" }) {
   const [open, setOpen] = useState(false);
@@ -130,10 +130,14 @@ export function DeleteCollectionButton({ projectId, collectionId }: { projectId:
   );
 }
 
-export function PlanEditButton({ projectId, contractId, rows, total, currency, startDate }: { projectId: string; contractId: string; rows: PlanRowInput[]; total: string; currency: string; startDate: string }) {
+export function PlanEditButton({ projectId, contractId, rows, total, currency, startDate, barterAmount }: { projectId: string; contractId: string; rows: PlanRowInput[]; total: string; currency: string; startDate: string; barterAmount: string }) {
   const [open, setOpen] = useState(false);
   const [plan, setPlan] = useState(rows);
-  const { run, error, pending } = useAction();
+  const [barterInput, setBarterInput] = useState(barterAmount);
+  const { run, error, fieldErrors, pending } = useAction();
+  const parsed = parseDecimalInput(barterInput);
+  const barter = currency === "TRY" && parsed.ok && parsed.value ? parsed.value : new Decimal(0);
+  const totalDec = new Decimal(total);
   return (
     <>
       <Button
@@ -141,6 +145,7 @@ export function PlanEditButton({ projectId, contractId, rows, total, currency, s
         variant="outline"
         onClick={() => {
           setPlan(rows);
+          setBarterInput(barterAmount);
           setOpen(true);
         }}
       >
@@ -151,15 +156,16 @@ export function PlanEditButton({ projectId, contractId, rows, total, currency, s
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>Ödeme planını düzenle</DialogTitle>
-            <DialogDescription>Toplam satış tutarına eşit kalmalı. Yapılan tahsilatlar yeni plana vade sırasıyla yeniden dağıtılır.</DialogDescription>
+            <DialogDescription>Plan + takas tutarı, toplam satış tutarına eşit olmalı. Yapılan tahsilatlar yeni plana vade sırasıyla yeniden dağıtılır.</DialogDescription>
           </DialogHeader>
           <FormError message={error} />
-          <PlanEditor rows={plan} onChange={setPlan} total={new Decimal(total)} currency={currency} startDate={startDate} />
+          {currency === "TRY" && <BarterField id="pe-barter" value={barterInput} onChange={setBarterInput} error={fieldErrors.barterAmount} total={totalDec} />}
+          <PlanEditor rows={plan} onChange={setPlan} total={Decimal.max(totalDec.minus(barter), 0)} totalLabel={barter.gt(0) ? "nakit kısım (KDV dahil)" : undefined} currency={currency} startDate={startDate} />
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>
               Vazgeç
             </Button>
-            <Button disabled={pending} onClick={() => run(() => updatePlanAction(projectId, contractId, plan), () => setOpen(false))}>
+            <Button disabled={pending} onClick={() => run(() => updatePlanAction(projectId, contractId, { installments: plan, barterAmount: barterInput }), () => setOpen(false))}>
               Kaydet
             </Button>
           </DialogFooter>
@@ -247,6 +253,93 @@ export function CancelContractButton({ projectId, contractId, collected }: { pro
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </>
+  );
+}
+
+export type BarterOptions = { costItems: { id: string; code: string; name: string }[]; blocks: { id: string; name: string }[] };
+
+/** Takas mahsubu: alıcının yaptığı iş maliyete yazılır ve takas bakiyesinden düşer (kasadan para çıkmaz). */
+export function BarterSettlementButton({ projectId, contractId, today, remaining, options }: { projectId: string; contractId: string; today: string; remaining: string; options: BarterOptions }) {
+  const [open, setOpen] = useState(false);
+  const blank = () => ({ date: today, amount: Number(remaining) > 0 ? formatNumber(remaining, 2) : "", costItemId: "", blockId: options.blocks.length === 1 ? options.blocks[0].id : "", description: "" });
+  const [form, setForm] = useState(blank);
+  const { run, error, fieldErrors, pending } = useAction();
+  const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
+  return (
+    <>
+      <Button
+        size="sm"
+        onClick={() => {
+          setForm(blank());
+          setOpen(true);
+        }}
+      >
+        <ArrowLeftRightIcon />
+        Takas mahsubu gir
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Takas mahsubu</DialogTitle>
+            <DialogDescription>Alıcının yaptığı işi girin. Tutar maliyete (seçtiğiniz kaleme) “ödendi” olarak yazılır ve takas bakiyesinden düşer. Kasadan para çıkmaz, nakit akışını etkilemez.</DialogDescription>
+          </DialogHeader>
+          <FormError message={error} />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <FormField id="bs-date" label="Tarih" required error={fieldErrors.date}>
+              <Input id="bs-date" type="date" value={form.date} onChange={(e) => set({ date: e.target.value })} />
+            </FormField>
+            <FormField id="bs-amount" label="İşin tutarı (TL)" required error={fieldErrors.amount} hint={`Kalan takas bakiyesi ${formatMoney(remaining)}`}>
+              <Input id="bs-amount" inputMode="decimal" value={form.amount} onChange={(e) => set({ amount: e.target.value })} />
+            </FormField>
+            <FormField id="bs-item" label="Maliyet kalemi" required error={fieldErrors.costItemId} className="sm:col-span-2">
+              <NativeSelect id="bs-item" value={form.costItemId} onChange={(e) => set({ costItemId: e.target.value })}>
+                <option value="">Seçin…</option>
+                {options.costItems.map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {i.code} {i.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            </FormField>
+            <FormField id="bs-desc" label="Yapılan iş" required error={fieldErrors.description} className={options.blocks.length > 1 ? undefined : "sm:col-span-2"}>
+              <Input id="bs-desc" value={form.description} placeholder="ör. 3. kat sıva işçiliği" onChange={(e) => set({ description: e.target.value })} />
+            </FormField>
+            {options.blocks.length > 1 && (
+              <FormField id="bs-block" label="Blok">
+                <NativeSelect id="bs-block" value={form.blockId} onChange={(e) => set({ blockId: e.target.value })}>
+                  <option value="">Genel</option>
+                  {options.blocks.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </FormField>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)}>
+              Vazgeç
+            </Button>
+            <Button disabled={pending} onClick={() => run(() => addBarterSettlementAction(projectId, contractId, form), () => setOpen(false))}>
+              Kaydet
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+export function DeleteBarterSettlementButton({ projectId, expenseId }: { projectId: string; expenseId: string }) {
+  const { run, error, pending } = useAction();
+  return (
+    <>
+      <Button size="icon" variant="ghost" className="text-destructive" aria-label="Takas mahsubunu sil" disabled={pending} onClick={() => confirm("Takas mahsubu silinsin mi? Maliyet kaydı da silinir, takas bakiyesi geri artar.") && run(() => deleteBarterSettlementAction(projectId, expenseId))}>
+        <Trash2Icon />
+      </Button>
+      <FormError message={error} />
     </>
   );
 }
