@@ -15,6 +15,8 @@ export const isIncome = (type: MachineEntryType) => INCOME_TYPES.includes(type);
 
 export type MachineEntryInput = { date: Date; type: MachineEntryType; amount: Decimal; paid: boolean; dueDate: Date | null };
 export type MachineUsageInput = { date: Date; quantity: Decimal; amount: Decimal };
+/** Dış kiralama puantajı (gelir, bağlı kira geliri hareketiyle nakde yansır; burada yalnız çalışma miktarı) */
+export type MachineRentalInput = { date: Date; quantity: Decimal };
 
 /**
  * Hareketin nakit akışındaki ayı: ödenmişse tarihi; ödenmemişse vadesi (yoksa tarihi),
@@ -36,6 +38,8 @@ export type MachineMonth = {
   /** Projelerde çalışmanın değeri (iç kullanım; nakit değil) */
   usageValue: Decimal;
   usageQty: Decimal;
+  /** Dışarıya kiralanan çalışma (saat / gün) */
+  rentalQty: Decimal;
   /** İç kullanım değeri dahil kümülatif (ekonomik getiri) */
   cumulativeWithUsage: Decimal;
 };
@@ -46,10 +50,11 @@ export type MachineTotals = {
   net: Decimal;
   usageValue: Decimal;
   usageQty: Decimal;
+  rentalQty: Decimal;
   netWithUsage: Decimal;
   /** Satın alma, finansman ve satış hariç giderler (yakıt, bakım, onarım, operatör …) */
   operatingCost: Decimal;
-  /** İşletme maliyeti ÷ çalışma miktarı (saat veya gün); çalışma yoksa null */
+  /** İşletme maliyeti ÷ toplam çalışma (projelerde + dış kiralama; saat veya gün); çalışma yoksa null */
   operatingCostPerUnit: Decimal | null;
   /** Ödenmemiş (planlı) çıkışlar */
   plannedOut: Decimal;
@@ -57,8 +62,12 @@ export type MachineTotals = {
 
 export type MachineFlow = { rows: MachineMonth[]; totals: MachineTotals; paybackMonth: number | null };
 
+type Bucket = { cashIn: Decimal; cashOut: Decimal; usageValue: Decimal; usageQty: Decimal; rentalQty: Decimal };
+const emptyBucket = (): Bucket => ({ cashIn: zero(), cashOut: zero(), usageValue: zero(), usageQty: zero(), rentalQty: zero() });
+const emptyTotals = (): MachineTotals => ({ cashIn: zero(), cashOut: zero(), net: zero(), usageValue: zero(), usageQty: zero(), rentalQty: zero(), netWithUsage: zero(), operatingCost: zero(), operatingCostPerUnit: null, plannedOut: zero() });
+
 /** Aylık satırlardan kümülatifleri ve geri dönüş ayını hesaplar. */
-function accumulate(byMonth: Map<number, { cashIn: Decimal; cashOut: Decimal; usageValue: Decimal; usageQty: Decimal }>, currentMonth: number) {
+function accumulate(byMonth: Map<number, Bucket>, currentMonth: number) {
   const months = [...byMonth.keys()];
   if (months.length === 0) return { rows: [] as MachineMonth[], paybackMonth: null };
   const first = Math.min(...months);
@@ -69,22 +78,22 @@ function accumulate(byMonth: Map<number, { cashIn: Decimal; cashOut: Decimal; us
   let wasNegative = false;
   let paybackMonth: number | null = null;
   for (let m = first; m <= last; m++) {
-    const b = byMonth.get(m) ?? { cashIn: zero(), cashOut: zero(), usageValue: zero(), usageQty: zero() };
+    const b = byMonth.get(m) ?? emptyBucket();
     const net = b.cashIn.minus(b.cashOut);
     cumulative = cumulative.plus(net);
     cumulativeWithUsage = cumulativeWithUsage.plus(net).plus(b.usageValue);
     if (cumulativeWithUsage.isNegative()) wasNegative = true;
     else if (wasNegative && paybackMonth === null) paybackMonth = m;
-    rows.push({ month: m, past: m < currentMonth, cashIn: b.cashIn, cashOut: b.cashOut, net, cumulative, usageValue: b.usageValue, usageQty: b.usageQty, cumulativeWithUsage });
+    rows.push({ month: m, past: m < currentMonth, cashIn: b.cashIn, cashOut: b.cashOut, net, cumulative, usageValue: b.usageValue, usageQty: b.usageQty, rentalQty: b.rentalQty, cumulativeWithUsage });
   }
   return { rows, paybackMonth };
 }
 
 /** Bir makinenin ay ay nakit akışı ve özetleri. */
-export function machineCashFlow(entries: readonly MachineEntryInput[], usages: readonly MachineUsageInput[], currentMonth: number): MachineFlow {
-  const byMonth = new Map<number, { cashIn: Decimal; cashOut: Decimal; usageValue: Decimal; usageQty: Decimal }>();
-  const bucket = (m: number) => byMonth.get(m) ?? byMonth.set(m, { cashIn: zero(), cashOut: zero(), usageValue: zero(), usageQty: zero() }).get(m)!;
-  const totals: MachineTotals = { cashIn: zero(), cashOut: zero(), net: zero(), usageValue: zero(), usageQty: zero(), netWithUsage: zero(), operatingCost: zero(), operatingCostPerUnit: null, plannedOut: zero() };
+export function machineCashFlow(entries: readonly MachineEntryInput[], usages: readonly MachineUsageInput[], currentMonth: number, rentals: readonly MachineRentalInput[] = []): MachineFlow {
+  const byMonth = new Map<number, Bucket>();
+  const bucket = (m: number) => byMonth.get(m) ?? byMonth.set(m, emptyBucket()).get(m)!;
+  const totals = emptyTotals();
   for (const e of entries) {
     const b = bucket(entryMonth(e, currentMonth));
     if (isIncome(e.type)) {
@@ -104,26 +113,33 @@ export function machineCashFlow(entries: readonly MachineEntryInput[], usages: r
     totals.usageValue = totals.usageValue.plus(u.amount);
     totals.usageQty = totals.usageQty.plus(u.quantity);
   }
+  for (const r of rentals) {
+    const b = bucket(monthIndex(r.date));
+    b.rentalQty = b.rentalQty.plus(r.quantity);
+    totals.rentalQty = totals.rentalQty.plus(r.quantity);
+  }
   totals.net = totals.cashIn.minus(totals.cashOut);
   totals.netWithUsage = totals.net.plus(totals.usageValue);
-  totals.operatingCostPerUnit = totals.usageQty.gt(0) ? totals.operatingCost.div(totals.usageQty).toDecimalPlaces(2) : null;
+  const worked = totals.usageQty.plus(totals.rentalQty);
+  totals.operatingCostPerUnit = worked.gt(0) ? totals.operatingCost.div(worked).toDecimalPlaces(2) : null;
   const { rows, paybackMonth } = accumulate(byMonth, currentMonth);
   return { rows, totals, paybackMonth };
 }
 
 /** Filo toplamı: makinelerin aylık satırlarını toplar, kümülatifleri yeniden hesaplar. */
 export function combineMachineFlows(flows: readonly MachineFlow[], currentMonth: number): MachineFlow {
-  const byMonth = new Map<number, { cashIn: Decimal; cashOut: Decimal; usageValue: Decimal; usageQty: Decimal }>();
-  const totals: MachineTotals = { cashIn: zero(), cashOut: zero(), net: zero(), usageValue: zero(), usageQty: zero(), netWithUsage: zero(), operatingCost: zero(), operatingCostPerUnit: null, plannedOut: zero() };
+  const byMonth = new Map<number, Bucket>();
+  const totals = emptyTotals();
   for (const f of flows) {
     for (const r of f.rows) {
-      const b = byMonth.get(r.month) ?? byMonth.set(r.month, { cashIn: zero(), cashOut: zero(), usageValue: zero(), usageQty: zero() }).get(r.month)!;
+      const b = byMonth.get(r.month) ?? byMonth.set(r.month, emptyBucket()).get(r.month)!;
       b.cashIn = b.cashIn.plus(r.cashIn);
       b.cashOut = b.cashOut.plus(r.cashOut);
       b.usageValue = b.usageValue.plus(r.usageValue);
       b.usageQty = b.usageQty.plus(r.usageQty);
+      b.rentalQty = b.rentalQty.plus(r.rentalQty);
     }
-    for (const k of ["cashIn", "cashOut", "usageValue", "usageQty", "operatingCost", "plannedOut"] as const) totals[k] = totals[k].plus(f.totals[k]);
+    for (const k of ["cashIn", "cashOut", "usageValue", "usageQty", "rentalQty", "operatingCost", "plannedOut"] as const) totals[k] = totals[k].plus(f.totals[k]);
   }
   totals.net = totals.cashIn.minus(totals.cashOut);
   totals.netWithUsage = totals.net.plus(totals.usageValue);
@@ -145,4 +161,29 @@ export function machineCashEvents(entries: readonly MachineEntryInput[], current
 /** Puantaj tutarı: miktar × birim ücret (kuruşa yuvarlanır). */
 export function usageAmount(quantity: Decimal, rate: Decimal) {
   return quantity.times(rate).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+}
+
+/** Kiralama tutarı: miktar × ücret (KDV hariç) ve KDV; kuruşa yuvarlanır. */
+export function rentalAmounts(quantity: Decimal, rate: Decimal, vatRate: Decimal) {
+  const amount = usageAmount(quantity, rate);
+  const vatAmount = amount.times(vatRate).div(100).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+  return { amount, vatAmount, totalAmount: amount.plus(vatAmount) };
+}
+
+export type RentalCustomerRow = { customer: string; count: number; quantity: Decimal; total: Decimal; collected: Decimal; open: Decimal; lastDate: Date };
+
+/** Müşteri bazında kiralama özeti: çalışma, tutar (KDV dahil), tahsil edilen ve açık alacak; en büyük tutar önce. */
+export function rentalsByCustomer(rentals: readonly { customer: string; date: Date; quantity: Decimal; totalAmount: Decimal; paid: boolean }[]): RentalCustomerRow[] {
+  const map = new Map<string, RentalCustomerRow>();
+  for (const r of rentals) {
+    const key = r.customer.trim().toLocaleUpperCase("tr");
+    const row = map.get(key) ?? map.set(key, { customer: r.customer.trim(), count: 0, quantity: zero(), total: zero(), collected: zero(), open: zero(), lastDate: r.date }).get(key)!;
+    row.count++;
+    row.quantity = row.quantity.plus(r.quantity);
+    row.total = row.total.plus(r.totalAmount);
+    if (r.paid) row.collected = row.collected.plus(r.totalAmount);
+    else row.open = row.open.plus(r.totalAmount);
+    if (r.date > row.lastDate) row.lastDate = r.date;
+  }
+  return [...map.values()].sort((a, b) => b.total.cmp(a.total) || a.customer.localeCompare(b.customer, "tr"));
 }

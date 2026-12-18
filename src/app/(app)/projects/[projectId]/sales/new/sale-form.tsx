@@ -13,7 +13,7 @@ import { CURRENCIES, CURRENCY_LABELS } from "@/lib/expenses/labels";
 import { Decimal, formatMoney, formatNumber, parseDecimalInput } from "@/lib/format";
 import { contractAmounts } from "@/lib/sales/sales";
 import { createSaleAction } from "../actions";
-import { PlanEditor, type PlanRowInput } from "../plan-editor";
+import { BarterField, PlanEditor, type PlanRowInput } from "../plan-editor";
 import { CustomerPicker } from "../sales-panels";
 
 export type SaleUnitOption = { id: string; label: string; listPrice: string | null; listVatRate: string | null; reservedBy: string | null; reservedCustomerId: string | null };
@@ -56,12 +56,15 @@ export function SaleForm({
     agent: "",
     commissionAmount: "",
     notes: "",
+    barterAmount: "",
   });
   const [plan, setPlan] = useState<PlanRowInput[]>([]);
   const { run, error, fieldErrors, pending } = useAction();
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   const amounts = useMemo(() => contractAmounts({ listPrice: toDec(form.listPrice), discount: toDec(form.discount), vatRate: toDec(form.vatRate) }), [form.listPrice, form.discount, form.vatRate]);
   const rate = form.currency === "TRY" ? new Decimal(1) : toDec(form.exchangeRate);
+  const barter = form.currency === "TRY" ? toDec(form.barterAmount) : new Decimal(0);
+  const cashTotal = Decimal.max(amounts.totalAmount.minus(barter), 0);
   const suggestedCommission = amounts.salePrice.times(rate).times(toDec(commissionPercent)).div(100).toDecimalPlaces(2);
 
   return (
@@ -171,10 +174,13 @@ export function SaleForm({
       <Card>
         <CardHeader>
           <CardTitle>Ödeme planı</CardTitle>
-          <CardDescription>Peşinat, taksitler, ara ödemeler, anahtar teslim ve banka kredisi. Tutarlar KDV dahil; toplam satış tutarına eşit olmalı.</CardDescription>
+          <CardDescription>Peşinat, taksitler, ara ödemeler, anahtar teslim ve banka kredisi. Tutarlar KDV dahil; toplam satış tutarına (takas varsa nakit kısmına) eşit olmalı.</CardDescription>
         </CardHeader>
-        <CardContent>
-          <PlanEditor rows={plan} onChange={setPlan} total={amounts.totalAmount} currency={form.currency} startDate={form.date} error={fieldErrors.installments} />
+        <CardContent className="grid gap-3">
+          {form.currency === "TRY" && (
+            <BarterField id="sl-barter" value={form.barterAmount} onChange={(v) => set({ barterAmount: v })} error={fieldErrors.barterAmount} total={amounts.totalAmount} />
+          )}
+          <PlanEditor rows={plan} onChange={setPlan} total={cashTotal} totalLabel={barter.gt(0) ? "nakit kısım (KDV dahil)" : undefined} currency={form.currency} startDate={form.date} error={fieldErrors.installments} />
         </CardContent>
       </Card>
 

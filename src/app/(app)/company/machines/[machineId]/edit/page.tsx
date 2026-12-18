@@ -30,6 +30,7 @@ export default async function EditMachinePage({ params }: PageProps<"/company/ma
           status: m.status,
           usageUnit: m.usageUnit,
           internalRate: m.internalRate ? formatNumber(m.internalRate, 2) : "",
+          rentalRate: m.rentalRate ? formatNumber(m.rentalRate, 2) : "",
           notes: m.notes ?? "",
         }}
       />

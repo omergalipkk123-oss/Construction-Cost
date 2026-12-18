@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Decimal from "decimal.js";
-import { CheckIcon, ClockIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { CheckIcon, ClockIcon, HandCoinsIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { Combobox } from "@/components/combobox";
 import { FormError, FormField } from "@/components/form-field";
 import { FormMore } from "@/components/form-more";
@@ -14,8 +14,8 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { useAction } from "@/components/use-action";
 import { formatMoney, parseDecimalInput } from "@/lib/format";
 import { MACHINE_ENTRY_TYPE_LABELS } from "@/lib/machines/labels";
-import { INCOME_TYPES } from "@/lib/machines/machines";
-import { addMachineEntryAction, addMachineUsageAction, deleteMachineEntryAction, deleteMachineUsageAction, setMachineEntryPaidAction } from "../actions";
+import { INCOME_TYPES, rentalAmounts } from "@/lib/machines/machines";
+import { addMachineEntryAction, addMachineRentalAction, addMachineUsageAction, deleteMachineEntryAction, deleteMachineRentalAction, deleteMachineUsageAction, setMachineEntryPaidAction } from "../actions";
 
 type Project = { id: string; name: string };
 const codeDepth = (code: string) => code.split(".").length - 1;
@@ -230,6 +230,127 @@ export function UsageDelete({ usageId }: { usageId: string }) {
     <span className="flex items-center gap-1">
       {error && <span className="text-xs text-destructive">{error}</span>}
       <Button size="icon-sm" variant="ghost" aria-label="Sil" disabled={pending} onClick={() => confirm("Puantaj silinsin mi? Projedeki maliyet kaydı da silinir.") && run(() => deleteMachineUsageAction(usageId))}>
+        <Trash2Icon />
+      </Button>
+    </span>
+  );
+}
+
+/** Dış kiralama puantajı: makinenin başka bir firmada çalışması (saat / gün × ücret); kira geliri olarak yazılır. */
+export function RentalDialog({
+  machineId,
+  unitLabel,
+  defaultRate,
+  defaultVatRate,
+  customers,
+  today,
+}: {
+  machineId: string;
+  unitLabel: string;
+  defaultRate: string;
+  defaultVatRate: string;
+  customers: string[];
+  today: string;
+}) {
+  const blank = { date: today, customer: "", quantity: "", rate: defaultRate, vatRate: defaultVatRate, location: "", operator: "", description: "", paid: false, dueDate: "" };
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState(blank);
+  const { run, error, fieldErrors, pending, reset } = useAction();
+  const set = (patch: Partial<typeof blank>) => setF((v) => ({ ...v, ...patch }));
+  const q = parseDecimalInput(f.quantity);
+  const r = parseDecimalInput(f.rate);
+  const v = parseDecimalInput(f.vatRate);
+  const amounts = rentalAmounts(q.ok && q.value ? q.value : new Decimal(0), r.ok && r.value ? r.value : new Decimal(0), v.ok && v.value ? v.value : new Decimal(0));
+  return (
+    <>
+      <Button size="sm" onClick={() => (reset(), setF(blank), setOpen(true))}>
+        <HandCoinsIcon />
+        Kiralama gir
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Kiralama puantajı</DialogTitle>
+            <DialogDescription>Makinenin dışarıda (başka firmada) çalıştığı {unitLabel} ve ücret. Tutar makineye kira geliri olarak yazılır; tahsil edilmediyse vadesinde beklenen nakit girişi olur.</DialogDescription>
+          </DialogHeader>
+          <FormError message={error} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <FormField id="mr-date" label="Tarih" required error={fieldErrors.date}>
+              <Input id="mr-date" type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} />
+            </FormField>
+            <FormField id="mr-customer" label="Kiralayan müşteri" required error={fieldErrors.customer}>
+              <Input id="mr-customer" list="mr-customers" value={f.customer} onChange={(e) => set({ customer: e.target.value })} placeholder="ör. Yılmaz Hafriyat" />
+              <datalist id="mr-customers">
+                {customers.map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
+            </FormField>
+            <FormField id="mr-qty" label={`Çalışma (${unitLabel})`} required error={fieldErrors.quantity}>
+              <Input id="mr-qty" inputMode="decimal" value={f.quantity} onChange={(e) => set({ quantity: e.target.value })} placeholder="ör. 8" />
+            </FormField>
+            <FormField id="mr-rate" label={`Ücret (TL / ${unitLabel}, KDV hariç)`} required error={fieldErrors.rate}>
+              <Input id="mr-rate" inputMode="decimal" value={f.rate} onChange={(e) => set({ rate: e.target.value })} />
+            </FormField>
+            <FormField id="mr-vat" label="KDV oranı (%)" required error={fieldErrors.vatRate} hint="Faturaya göre; muhasebecinizle teyit edin.">
+              <Input id="mr-vat" inputMode="decimal" value={f.vatRate} onChange={(e) => set({ vatRate: e.target.value })} />
+            </FormField>
+            <FormField id="mr-loc" label="Çalıştığı yer" error={fieldErrors.location}>
+              <Input id="mr-loc" value={f.location} onChange={(e) => set({ location: e.target.value })} placeholder="ör. Kartal şantiyesi" />
+            </FormField>
+            <label className="flex items-center gap-2 text-sm sm:col-span-2">
+              <Checkbox checked={f.paid} onCheckedChange={(val) => set({ paid: val === true })} />
+              Ücret tahsil edildi
+            </label>
+            {!f.paid && (
+              <FormField id="mr-due" label="Ödeme tarihi (vade)" required error={fieldErrors.dueDate}>
+                <Input id="mr-due" type="date" value={f.dueDate} onChange={(e) => set({ dueDate: e.target.value })} />
+              </FormField>
+            )}
+          </div>
+          <FormMore title="Ayrıntılar: operatör, açıklama" hasValue={Boolean(f.operator || f.description)}>
+            <FormField id="mr-op" label="Operatör">
+              <Input id="mr-op" value={f.operator} onChange={(e) => set({ operator: e.target.value })} />
+            </FormField>
+            <FormField id="mr-desc" label="Açıklama">
+              <Input id="mr-desc" value={f.description} onChange={(e) => set({ description: e.target.value })} placeholder="ör. temel kazısı" />
+            </FormField>
+          </FormMore>
+          <p className="rounded-md bg-muted px-3 py-2 text-sm">
+            Tutar <strong className="tabular-nums">{formatMoney(amounts.amount)}</strong>
+            {amounts.vatAmount.gt(0) && (
+              <>
+                {" "}
+                + KDV {formatMoney(amounts.vatAmount)} = <strong className="tabular-nums">{formatMoney(amounts.totalAmount)}</strong>
+              </>
+            )}
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)}>
+              Vazgeç
+            </Button>
+            <Button disabled={pending} onClick={() => run(() => addMachineRentalAction(machineId, f), () => setOpen(false))}>
+              Kaydet
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+export function RentalActions({ rentalId, entryId, paid }: { rentalId: string; entryId: string | null; paid: boolean }) {
+  const { run, pending, error } = useAction();
+  return (
+    <span className="flex items-center gap-1">
+      {error && <span className="text-xs text-destructive">{error}</span>}
+      {!paid && entryId && (
+        <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => setMachineEntryPaidAction(entryId, true))}>
+          <CheckIcon />
+          Tahsil edildi
+        </Button>
+      )}
+      <Button size="icon-sm" variant="ghost" aria-label="Sil" disabled={pending} onClick={() => confirm("Kiralama kaydı silinsin mi? Bağlı kira geliri de silinir.") && run(() => deleteMachineRentalAction(rentalId))}>
         <Trash2Icon />
       </Button>
     </span>

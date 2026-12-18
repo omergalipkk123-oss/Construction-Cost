@@ -79,6 +79,7 @@ model User {
   machines         Machine[]             @relation("MachineCreatedBy")
   machineEntries   MachineEntry[]        @relation("MachineEntryCreatedBy")
   machineUsages    MachineUsage[]        @relation("MachineUsageCreatedBy")
+  machineRentals   MachineRental[]       @relation("MachineRentalCreatedBy")
   pricingSettings  PricingSetting[]      @relation("PricingSettingUpdatedBy")
   priceLists       PriceList[]           @relation("PriceListApprovedBy")
   saleContracts    SaleContract[]        @relation("SaleContractCreatedBy")
@@ -464,6 +465,8 @@ model Expense {
   transferId        String?
   /// Makine puantajından gelen iç maliyet (MACHINE)
   machineUsageId    String?        @unique
+  /// Takas mahsubu: bu iş, bağlı satış sözleşmesindeki takas bakiyesinden düşülür (kasadan para çıkmaz)
+  barterContractId  String?
   /// Kütüphane malzemesi (fatura fiyatı kütüphaneye buradan yansır)
   resourceId        String?
   /// Silinen kayıt (kayıt tutulur, listelerde görünmez)
@@ -485,6 +488,7 @@ model Expense {
   transfer        MaterialTransfer?    @relation(fields: [transferId], references: [id], onDelete: Restrict)
   machineUsage    MachineUsage?        @relation(fields: [machineUsageId], references: [id], onDelete: Restrict)
   resource        Resource?            @relation(fields: [resourceId], references: [id], onDelete: SetNull)
+  barterContract  SaleContract?        @relation("ExpenseBarterContract", fields: [barterContractId], references: [id], onDelete: Restrict)
   documents       Document[]
 
   @@index([projectId, date])
@@ -498,6 +502,7 @@ model Expense {
   @@index([contractId])
   @@index([progressBillingId])
   @@index([resourceId])
+  @@index([barterContractId])
 }
 
 /// Belge (fiş/fatura fotoğrafı, PDF). Dosyanın kendisi depolama alanında (`uploads/`) durur.
@@ -1361,6 +1366,8 @@ model SaleContract {
   agent            String?
   /// Emlakçı komisyonu (TL)
   commissionAmount Decimal?   @db.Decimal(18, 2)
+  /// Takas (barter): bedelin nakit yerine alıcının yapacağı işle kapatılacak kısmı (KDV dahil, TL)
+  barterAmount     Decimal    @default(0) @db.Decimal(18, 2)
   status           SaleStatus @default(ACTIVE)
   cancelledAt      DateTime?
   cancelReason     String?
@@ -1369,12 +1376,14 @@ model SaleContract {
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt
 
-  project      Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  unit         Unit          @relation(fields: [unitId], references: [id], onDelete: Restrict)
-  customer     Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  createdBy    User?         @relation("SaleContractCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  installments Installment[]
-  collections  Collection[]
+  project        Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  unit           Unit          @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  customer       Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  createdBy      User?         @relation("SaleContractCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  installments   Installment[]
+  collections    Collection[]
+  /// Takas mahsupları: alıcının yaptığı işin maliyet kaydı (nakit çıkışı olmaz)
+  barterExpenses Expense[]     @relation("ExpenseBarterContract")
 
   @@index([projectId, status])
   @@index([unitId])
@@ -1564,15 +1573,18 @@ model Machine {
   usageUnit     MachineUsageUnit @default(HOUR)
   /// İç kullanım birim ücreti (projeye yazılan, KDV hariç TL / saat veya gün)
   internalRate  Decimal?         @db.Decimal(18, 2)
+  /// Dışarıya kiralama ücreti (müşteriye, KDV hariç TL / saat veya gün); kiralama puantajında önerilir
+  rentalRate    Decimal?         @db.Decimal(18, 2)
   notes         String?
   createdById   String
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
   deletedAt     DateTime?
 
-  createdBy User           @relation("MachineCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdBy User            @relation("MachineCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   entries   MachineEntry[]
   usages    MachineUsage[]
+  rentals   MachineRental[]
 }
 
 /// Makinenin nakit hareketi (TL, KDV dahil). Ödenmemiş hareket nakit akışında vadesine yazılır.
@@ -1596,11 +1608,47 @@ model MachineEntry {
   createdAt    DateTime         @default(now())
   deletedAt    DateTime?
 
-  machine   Machine  @relation(fields: [machineId], references: [id], onDelete: Restrict)
-  project   Project? @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  createdBy User     @relation("MachineEntryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  machine   Machine        @relation(fields: [machineId], references: [id], onDelete: Restrict)
+  project   Project?       @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  createdBy User           @relation("MachineEntryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  /// Kiralama puantajından oluşan kira geliri
+  rental    MachineRental?
 
   @@index([machineId, date])
+}
+
+/// Dış kiralama puantajı: makinenin başka bir firmaya saatlik / günlük kiralanması. Tahsilatı izlemek için
+/// bağlı bir kira geliri hareketi (MachineEntry, RENT_INCOME) oluşturur.
+model MachineRental {
+  id          String    @id @default(cuid())
+  machineId   String
+  date        DateTime  @db.Date
+  /// Kiralayan müşteri (firma / kişi)
+  customer    String
+  /// Saat veya gün (makinenin birimi)
+  quantity    Decimal   @db.Decimal(18, 2)
+  /// Birim ücret, KDV hariç TL
+  rate        Decimal   @db.Decimal(18, 2)
+  /// Miktar × ücret (KDV hariç)
+  amount      Decimal   @db.Decimal(18, 2)
+  vatRate     Decimal   @default(0) @db.Decimal(5, 2)
+  vatAmount   Decimal   @default(0) @db.Decimal(18, 2)
+  totalAmount Decimal   @db.Decimal(18, 2)
+  /// Çalıştığı yer / şantiye
+  location    String?
+  operator    String?
+  description String?
+  entryId     String?   @unique
+  createdById String
+  createdAt   DateTime  @default(now())
+  deletedAt   DateTime?
+
+  machine   Machine       @relation(fields: [machineId], references: [id], onDelete: Restrict)
+  entry     MachineEntry? @relation(fields: [entryId], references: [id], onDelete: Restrict)
+  createdBy User          @relation("MachineRentalCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([machineId, date])
+  @@index([customer])
 }
 
 /// Puantaj: makinenin bir projede çalışması. Projeye iç maliyet (Expense, MACHINE) yazar.

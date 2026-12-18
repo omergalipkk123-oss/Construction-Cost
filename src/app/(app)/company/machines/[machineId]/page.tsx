@@ -15,7 +15,7 @@ import { MACHINE_ENTRY_TYPE_LABELS, MACHINE_STATUS_LABELS, MACHINE_UNIT_LABELS }
 import { isIncome } from "@/lib/machines/machines";
 import { cn } from "@/lib/utils";
 import { getMachine } from "@/server/machines";
-import { EntryActions, EntryDialog, UsageDelete, UsageDialog } from "./machine-panels";
+import { EntryActions, EntryDialog, RentalActions, RentalDialog, UsageDelete, UsageDialog } from "./machine-panels";
 
 export const metadata: Metadata = { title: "Makine" };
 
@@ -54,16 +54,27 @@ export default async function MachinePage({ params }: PageProps<"/company/machin
               İç kullanım {formatMoney(m.internalRate)} / {unit}
             </Badge>
           )}
+          {m.rentalRate && (
+            <Badge variant="outline">
+              Kiralama {formatMoney(m.rentalRate)} / {unit}
+            </Badge>
+          )}
         </div>
       </PageHeader>
 
       <div className="grid grid-cols-1 gap-4">
         <Card className="py-4">
-          <CardContent className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <CardContent className="grid grid-cols-2 gap-4 sm:grid-cols-5">
             <Figure label="Kümülatif net nakit" value={formatMoney(t.net)} tone={t.net.isNegative() ? "warn" : undefined} note="Giren − çıkan nakit (planlılar dahil)" />
             <Figure label="İç kullanım dahil" value={formatMoney(t.netWithUsage)} tone={t.netWithUsage.isNegative() ? "warn" : undefined} note={flow.paybackMonth ? `Geri dönüş: ${monthLabel(flow.paybackMonth)}` : "Henüz geri dönmedi"} />
-            <Figure label="Toplam çalışma" value={`${formatNumber(t.usageQty)} ${unit}`} note={`İç kullanım değeri ${formatMoney(t.usageValue)}`} />
-            <Figure label="Saat başı işletme maliyeti" value={t.operatingCostPerUnit ? `${formatMoney(t.operatingCostPerUnit)} / ${unit}` : "—"} note="Satın alma ve kredi hariç giderler ÷ çalışma" />
+            <Figure label="Projelerde çalışma" value={`${formatNumber(t.usageQty)} ${unit}`} note={`İç kullanım değeri ${formatMoney(t.usageValue)}`} />
+            <Figure
+              label="Dışarıya kiralama"
+              value={`${formatNumber(t.rentalQty)} ${unit}`}
+              tone={data.rentalTotals.open.gt(0) ? "warn" : undefined}
+              note={`Kira ${formatMoney(data.rentalTotals.total)}${data.rentalTotals.open.gt(0) ? ` · tahsil edilmemiş ${formatMoney(data.rentalTotals.open)}` : ""}`}
+            />
+            <Figure label="Saat başı işletme maliyeti" value={t.operatingCostPerUnit ? `${formatMoney(t.operatingCostPerUnit)} / ${unit}` : "—"} note="Satın alma ve kredi hariç giderler ÷ çalışma (projelerde + kiralama)" />
             <MoreFigures>
               <Figure label="Nakit girişi" value={formatMoney(t.cashIn)} note="Kira geliri, satış" />
               <Figure label="Nakit çıkışı" value={formatMoney(t.cashOut)} note="Alım, taksit, yakıt, bakım …" />
@@ -173,6 +184,88 @@ export default async function MachinePage({ params }: PageProps<"/company/machin
           </CardContent>
         </Card>
 
+        <Card className="gap-0 pb-0">
+          <CardHeader className="pb-4">
+            <CardTitle>Dış kiralama puantajı</CardTitle>
+            <CardDescription>Makinenin başka firmalara saatlik / günlük kiralanması. Her kayıt kira geliri olarak nakit hareketlerine de yazılır; tahsil edilmeyenler vadesinde beklenen girişe girer.</CardDescription>
+            {canManage && (
+              <CardAction>
+                <RentalDialog
+                  machineId={m.id}
+                  unitLabel={unit}
+                  defaultRate={m.rentalRate ? formatNumber(m.rentalRate, 2) : ""}
+                  defaultVatRate={data.lastRentalVatRate ? formatNumber(data.lastRentalVatRate, 2) : "0"}
+                  customers={data.customerOptions}
+                  today={today}
+                />
+              </CardAction>
+            )}
+          </CardHeader>
+          {m.rentals.length === 0 ? (
+            <CardContent className="pb-6 text-sm text-muted-foreground">Henüz kiralama yok. Makine dışarıda çalıştıkça “Kiralama gir” ile saatini ve ücretini kaydedin.</CardContent>
+          ) : (
+            <>
+              <div className="overflow-x-auto border-b">
+                <table className="w-full min-w-[640px] text-sm">
+                  <thead className="border-b bg-muted/30 text-left text-xs text-muted-foreground">
+                    <tr>
+                      <th className="px-4 py-2 font-medium">Müşteri</th>
+                      <th className="px-2 py-2 text-right font-medium">Kayıt</th>
+                      <th className="px-2 py-2 text-right font-medium">Çalışma</th>
+                      <th className="px-2 py-2 text-right font-medium">Tutar (KDV dahil)</th>
+                      <th className="px-2 py-2 text-right font-medium">Tahsil edilen</th>
+                      <th className="px-4 py-2 text-right font-medium">Alacak</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.rentalCustomers.map((c) => (
+                      <tr key={c.customer} className="border-b last:border-0">
+                        <td className="px-4 py-1.5 font-medium">
+                          {c.customer}
+                          <span className="block text-xs font-normal text-muted-foreground">son {formatDateOnly(c.lastDate)}</span>
+                        </td>
+                        <td className="px-2 py-1.5 text-right tabular-nums">{c.count}</td>
+                        <td className="px-2 py-1.5 text-right tabular-nums">
+                          {formatNumber(c.quantity)} {unit}
+                        </td>
+                        <td className="px-2 py-1.5 text-right tabular-nums">{formatMoney(c.total)}</td>
+                        <td className="px-2 py-1.5 text-right tabular-nums">{m0(c.collected)}</td>
+                        <td className={cn("px-4 py-1.5 text-right font-medium tabular-nums", c.open.gt(0) && "text-amber-700")}>{m0(c.open)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <CardContent className="py-4">
+                <ul className="grid grid-cols-1 gap-2 text-sm">
+                  {m.rentals.map((r) => {
+                    const paid = r.entry?.paid ?? true;
+                    return (
+                      <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2.5">
+                        <span className="min-w-0">
+                          <span className="font-medium">
+                            {formatDateOnly(r.date)} · {r.customer}
+                          </span>
+                          <span className="block text-xs text-muted-foreground">
+                            {formatNumber(r.quantity)} {unit} × {formatMoney(r.rate)}
+                            {Number(r.vatRate) > 0 ? ` + KDV %${formatNumber(r.vatRate)}` : ""}
+                            {[r.location, r.operator && `operatör ${r.operator}`, r.description].filter(Boolean).map((x) => ` · ${x}`).join("")}
+                          </span>
+                        </span>
+                        <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+                          {paid ? <Badge variant="secondary">Tahsil edildi</Badge> : <Badge variant="outline">Vade {r.entry?.dueDate ? formatDateOnly(r.entry.dueDate) : "—"}</Badge>}
+                          <span className="font-medium tabular-nums text-emerald-700">+{formatMoney(r.totalAmount)}</span>
+                          {canManage && <RentalActions rentalId={r.id} entryId={r.entryId} paid={paid} />}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </CardContent>
+            </>
+          )}
+        </Card>
+
         {flow.rows.length > 0 && (
           <Card className="gap-0 overflow-x-auto py-0">
             <table className="w-full min-w-[860px] text-sm">
@@ -183,7 +276,8 @@ export default async function MachinePage({ params }: PageProps<"/company/machin
                   <th className="px-2 py-2 text-right font-medium">Çıkış</th>
                   <th className="px-2 py-2 text-right font-medium">Net</th>
                   <th className="px-2 py-2 text-right font-medium">Kümülatif nakit</th>
-                  <th className="px-2 py-2 text-right font-medium">Çalışma</th>
+                  <th className="px-2 py-2 text-right font-medium">Projelerde</th>
+                  <th className="px-2 py-2 text-right font-medium">Kiralama</th>
                   <th className="px-2 py-2 text-right font-medium">İç kullanım değeri</th>
                   <th className="px-4 py-2 text-right font-medium">Kümülatif (iç kullanım dahil)</th>
                 </tr>
@@ -197,6 +291,7 @@ export default async function MachinePage({ params }: PageProps<"/company/machin
                     <td className={cn("px-2 py-1.5 text-right tabular-nums", r.net.isNegative() && "text-destructive")}>{m0(r.net)}</td>
                     <td className={cn("px-2 py-1.5 text-right font-medium tabular-nums", r.cumulative.isNegative() && "text-destructive")}>{formatMoney(r.cumulative)}</td>
                     <td className="px-2 py-1.5 text-right tabular-nums">{r.usageQty.isZero() ? "—" : `${formatNumber(r.usageQty)} ${unit}`}</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums">{r.rentalQty.isZero() ? "—" : `${formatNumber(r.rentalQty)} ${unit}`}</td>
                     <td className="px-2 py-1.5 text-right tabular-nums">{m0(r.usageValue)}</td>
                     <td className={cn("px-4 py-1.5 text-right font-medium tabular-nums", r.cumulativeWithUsage.isNegative() && "text-destructive")}>{formatMoney(r.cumulativeWithUsage)}</td>
                   </tr>

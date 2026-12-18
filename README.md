@@ -266,7 +266,12 @@ program yine tarayıcıdan kullanılır.
   açılamaz; satış iptal edilince bölüm yeniden satışa açılır.
 - **Ödeme planı:** “Planı oluştur” peşinat, anahtar teslim ve kredi düşüldükten sonra kalanı eşit
   taksitlere böler (kuruş farkı son taksitte); satırlar elle düzenlenebilir, ara ödeme eklenebilir.
-  Plan toplamı KDV dahil satış tutarına eşit olmalıdır.
+  Plan toplamı KDV dahil satış tutarına (takas varsa nakit kısmına) eşit olmalıdır.
+- **Takas (barter):** alıcı bedelin bir kısmını para yerine iş yaparak (malzeme, işçilik) ödeyecekse satışta
+  veya “Planı düzenle”de **Takas tutarı** girilir (yalnızca TL satışlar). Takas kısmı ödeme planına, kalan alacağa
+  ve beklenen tahsilata girmez; satış gelirine girer. Alıcı iş yaptıkça sözleşme sayfasında **Takas mahsubu gir**:
+  iş seçilen maliyet kalemine “ödendi” harcama olarak yazılır ve takas bakiyesinden düşer. Kasadan para çıkmadığı
+  için nakit akışında gider sayılmaz. Satışlar ekranında toplam **takas bakiyesi** görünür.
 - **Tahsilat:** en eski vadeli taksitten başlayarak dağıtılır (kısmi ödeme olur). Çek / senet
   “portföyde” kaydedilir; **tahsil edildi** işaretlenince tahsilata sayılır, karşılıksız çıkarsa
   sayılmaz. Çekle karşılanan taksit gecikmiş sayılmaz (“çek / senette”), kalan alacak ise çek tahsil
@@ -372,8 +377,12 @@ program yine tarayıcıdan kullanılır.
   gelir: dışarıya kira, satış. Ödenmemiş hareket vadesiyle girilir ve nakit akışında o aya yazılır.
 - **Puantaj:** makinenin projede çalışması (proje, maliyet kalemi, saat / gün × birim ücret). Projeye “Makine çalışması”
   türünde iç maliyet olarak yazılır (onaylı, borç oluşturmaz, muhasebeci paketine girmez). Puantaj silinince projedeki kayıt da silinir.
+- **Dış kiralama puantajı:** makine başka bir firmaya saatlik / günlük kiralandığında “Kiralama gir”: tarih, müşteri,
+  saat (gün), ücret (KDV hariç), KDV oranı, çalıştığı yer, operatör; tahsil edildi mi, edilmediyse vadesi. Kayıt makineye
+  “Dışarıya kira geliri” hareketi olarak yazılır (tahsil edilmeyen vadesinde beklenen girişe girer, “Tahsil edildi” ile kapanır).
+  Makine sayfasında müşteri bazında çalışma, tutar, tahsil edilen ve alacak özeti. Kartta “Dışarıya kiralama ücreti” önerilir.
 - **Kümülatif nakit akışı:** makine ve filo için ay ay giriş, çıkış, kümülatif nakit ve iç kullanım değeri dahil kümülatif
-  (geri dönüş ayı). Saat başı işletme maliyeti = satın alma, kredi ve satış hariç giderler ÷ çalışma.
+  (geri dönüş ayı). Saat başı işletme maliyeti = satın alma, kredi ve satış hariç giderler ÷ çalışma (projelerde + dış kiralama).
 - Makine nakit hareketleri şirket geneli konsolide nakit akışına “Makine gideri / geliri” olarak eklenir; iç kullanım eklenmez
   (projeye yazılan maliyetle çift sayılmasın diye).
 - Yetki: görüntüleme yönetici, teknik ofis, muhasebe, satın alma, dış muhasebeci; giriş yönetici, muhasebe, satın alma.

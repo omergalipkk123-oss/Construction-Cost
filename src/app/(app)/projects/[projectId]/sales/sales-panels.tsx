@@ -219,7 +219,7 @@ export type SalesRowView = {
   listVatRate: string | null;
   landowner: string | null;
   handoverDate: string | null;
-  contract: { id: string; customer: string; salePrice: string; currency: string; total: string; collected: string; remaining: string; overdue: string; date: string } | null;
+  contract: { id: string; customer: string; salePrice: string; currency: string; total: string; collected: string; remaining: string; overdue: string; barter: string; date: string } | null;
   reservation: { id: string; customer: string; expiresAt: string } | null;
 };
 
@@ -296,6 +296,7 @@ export function SalesTable({ projectId, rows, customers, canManage, today }: { p
                       <span className={cn("block text-xs", Number(r.contract.overdue) > 0 ? "text-destructive" : "text-muted-foreground")}>
                         {Number(r.contract.overdue) > 0 ? `${formatMoney(r.contract.overdue, r.contract.currency)} gecikmiş` : `kalan ${formatMoney(r.contract.remaining, r.contract.currency)}`}
                       </span>
+                      {Number(r.contract.barter) > 0 && <span className="block text-xs text-muted-foreground">takas {formatMoney(r.contract.barter, r.contract.currency)}</span>}
                     </>
                   ) : (
                     "—"

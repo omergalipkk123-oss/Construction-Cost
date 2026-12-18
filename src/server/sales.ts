@@ -2,6 +2,7 @@ import "server-only";
 import Decimal from "decimal.js";
 import type { ChequeStatus, Currency, InstallmentKind, PaymentMethod } from "@/generated/prisma/enums";
 import { hasCapability } from "@/lib/auth/roles";
+import { barterState, splitBarter } from "@/lib/sales/barter";
 import { allocateCollections, contractAmounts, isCounted, planTotal, reservationActive, unitSaleStatus, type UnitSaleStatus } from "@/lib/sales/sales";
 import { ActionError, getAccess, requireProjectAccess, requireProjectCapability } from "./access";
 import { diffFields, writeAudit } from "./audit";
@@ -27,9 +28,18 @@ const unitInclude = { block: { select: { id: true, name: true, sortOrder: true }
 
 type CollectionLike = { amount: { toString(): string }; amountTry: { toString(): string }; method: PaymentMethod; chequeStatus: ChequeStatus | null };
 
-/** Sözleşmenin tahsilat durumu (sözleşme para biriminde dağıtım; TL özetler). */
+/** Takas mahsupları (silinmemiş maliyet kayıtları) */
+const barterInclude = { barterExpenses: { where: { deletedAt: null }, select: { totalAmountTry: true } } } as const;
+
+/** Sözleşmenin tahsilat durumu (sözleşme para biriminde dağıtım; TL özetler). Takas kısmı ödeme planına girmez. */
 function contractStatus(
-  contract: { currency: Currency; exchangeRate: { toString(): string }; totalAmount: { toString(): string } },
+  contract: {
+    currency: Currency;
+    exchangeRate: { toString(): string };
+    totalAmount: { toString(): string };
+    barterAmount: { toString(): string };
+    barterExpenses?: { totalAmountTry: { toString(): string } }[];
+  },
   installments: { id: string; dueDate: Date; amount: { toString(): string }; kind: InstallmentKind; note: string | null }[],
   collections: CollectionLike[],
   today: Date,
@@ -51,7 +61,9 @@ function contractStatus(
     remainingTry: alloc.remaining.times(rate).toDecimalPlaces(2, Decimal.ROUND_HALF_UP),
     overdueTry: alloc.overdue.times(rate).toDecimalPlaces(2, Decimal.ROUND_HALF_UP),
     pendingCheques: pending.reduce((s, c) => s.plus(dec(c.amount)), zero()),
-    planMismatch: !planTotal(installments.map((i) => ({ amount: dec(i.amount) }))).eq(dec(contract.totalAmount)),
+    planMismatch: !planTotal(installments.map((i) => ({ amount: dec(i.amount) }))).eq(dec(contract.totalAmount).minus(dec(contract.barterAmount))),
+    /** Takas: anlaşılan, işle kapatılan ve kalan bakiye (TL) */
+    barter: barterState(dec(contract.barterAmount), (contract.barterExpenses ?? []).map((e) => ({ amount: dec(e.totalAmountTry) }))),
   };
 }
 
@@ -66,7 +78,7 @@ export async function getSalesOverview(projectId: string) {
     db.unit.findMany({ where: { projectId }, include: unitInclude }),
     db.saleContract.findMany({
       where: { projectId, status: "ACTIVE" },
-      include: { customer: { select: { id: true, name: true, phone: true } }, installments: true, collections: true },
+      include: { customer: { select: { id: true, name: true, phone: true } }, installments: true, collections: true, ...barterInclude },
     }),
     db.reservation.findMany({ where: { projectId, status: "ACTIVE" }, include: { customer: { select: { id: true, name: true, phone: true } } }, orderBy: { expiresAt: "asc" } }),
     db.priceList.findFirst({ where: { projectId }, orderBy: { approvedAt: "desc" }, select: { targetRevenue: true, name: true } }),
@@ -113,6 +125,10 @@ export async function getSalesOverview(projectId: string) {
       collectedTry: sum(sold.map((r) => r.contract!.state.collectedTry)),
       remainingTry: sum(sold.map((r) => r.contract!.state.remainingTry)),
       overdueTry: sum(sold.map((r) => r.contract!.state.overdueTry)),
+      /** Takas: anlaşılan toplam ve alıcıların henüz işle kapatmadığı bakiye (nakit girmez) */
+      barterAgreedTry: sum(sold.map((r) => r.contract!.state.barter.agreed)),
+      barterRemainingTry: sum(sold.map((r) => r.contract!.state.barter.remaining)),
+      barterCount: sold.filter((r) => r.contract!.state.barter.agreed.gt(0)).length,
       unsoldList,
       /** Satılan (gerçek fiyat) + satılmayan (liste fiyatı) ↔ onaylı listenin hedef geliri */
       expectedRevenue: soldNetTry.plus(unsoldList),
@@ -242,20 +258,35 @@ export type SaleData = {
   agent: string | null;
   commissionAmount: Decimal | null;
   notes: string | null;
+  /** Takas ile kapatılacak kısım (KDV dahil, TL); ödeme planına girmez */
+  barterAmount: Decimal;
   installments: InstallmentInput[];
 };
 
-function checkPlan(total: Decimal, installments: InstallmentInput[]) {
-  if (installments.length === 0) throw new ActionError("Ödeme planı boş; en az bir satır girin.");
+/** Takas tutarını doğrular; ödeme planı nakit kısma (toplam − takas) eşit olmalı. */
+function checkPlan(currency: Currency, total: Decimal, barterAmount: Decimal, installments: InstallmentInput[]) {
+  if (barterAmount.gt(0) && currency !== "TRY") throw new ActionError("Takas yalnızca TL satışlarda kullanılabilir.");
+  const split = splitBarter(total, barterAmount);
+  if (split.error) throw new ActionError(split.error);
   const sum = planTotal(installments);
-  if (!sum.eq(total)) throw new ActionError(`Ödeme planı toplamı (${sum.toFixed(2)}) satış tutarına (KDV dahil ${total.toFixed(2)}) eşit olmalı.`);
+  if (installments.length === 0) {
+    if (split.cash.isZero()) return;
+    throw new ActionError("Ödeme planı boş; en az bir satır girin.");
+  }
+  if (!sum.eq(split.cash)) {
+    throw new ActionError(
+      barterAmount.gt(0)
+        ? `Ödeme planı toplamı (${sum.toFixed(2)}) satışın nakit kısmına (KDV dahil ${total.toFixed(2)} − takas ${barterAmount.toFixed(2)} = ${split.cash.toFixed(2)}) eşit olmalı.`
+        : `Ödeme planı toplamı (${sum.toFixed(2)}) satış tutarına (KDV dahil ${total.toFixed(2)}) eşit olmalı.`,
+    );
+  }
 }
 
 export async function createSale(projectId: string, data: SaleData) {
   const { user } = await requireProjectCapability(projectId, "sales.manage");
   const amounts = contractAmounts({ listPrice: data.listPrice, discount: data.discount, vatRate: data.vatRate });
   if (amounts.salePrice.lte(0)) throw new ActionError("Satış fiyatı sıfırdan büyük olmalı.");
-  checkPlan(amounts.totalAmount, data.installments);
+  checkPlan(data.currency, amounts.totalAmount, data.barterAmount, data.installments);
   const rate = data.currency === "TRY" ? new Decimal(1) : data.exchangeRate;
   return db.$transaction(async (tx) => {
     const unit = await assertSellable(tx, projectId, data.unitId, data.customerId);
@@ -281,7 +312,7 @@ export async function createSale(projectId: string, data: SaleData) {
       action: "create",
       entity: "SaleContract",
       entityId: contract.id,
-      changes: { doorNo: unit.doorNo, salePrice: amounts.salePrice.toString(), currency: data.currency, installments: installments.length },
+      changes: { doorNo: unit.doorNo, salePrice: amounts.salePrice.toString(), currency: data.currency, installments: installments.length, ...(data.barterAmount.gt(0) ? { barterAmount: data.barterAmount.toString() } : {}) },
     });
     return contract.id;
   });
@@ -297,6 +328,11 @@ export async function getContract(projectId: string, contractId: string) {
       installments: { orderBy: [{ dueDate: "asc" }, { sortOrder: "asc" }] },
       collections: { orderBy: { date: "desc" }, include: { createdBy: { select: { name: true } } } },
       createdBy: { select: { name: true } },
+      barterExpenses: {
+        where: { deletedAt: null },
+        orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+        select: { id: true, date: true, description: true, totalAmountTry: true, costItem: { select: { code: true, name: true } }, block: { select: { name: true } }, createdBy: { select: { name: true } } },
+      },
     },
   });
   if (!contract) return null;
@@ -308,15 +344,99 @@ export async function getContract(projectId: string, contractId: string) {
   };
 }
 
-/** Ödeme planını değiştirir (toplam satış tutarına eşit kalmalı); tahsilatlar yeniden dağıtılır. */
-export async function updatePlan(projectId: string, contractId: string, installments: InstallmentInput[]) {
+/** Ödeme planını ve takas tutarını değiştirir (plan + takas = toplam satış tutarı); tahsilatlar yeniden dağıtılır. */
+export async function updatePlan(projectId: string, contractId: string, installments: InstallmentInput[], barterAmount: Decimal) {
   const { user } = await requireProjectCapability(projectId, "sales.manage");
   const contract = await db.saleContract.findFirstOrThrow({ where: { id: contractId, projectId, status: "ACTIVE" } });
-  checkPlan(dec(contract.totalAmount), installments);
+  checkPlan(contract.currency, dec(contract.totalAmount), barterAmount, installments);
   await db.$transaction(async (tx) => {
     await tx.installment.deleteMany({ where: { contractId } });
     await tx.installment.createMany({ data: installments.map((i, index) => ({ contractId, ...i, sortOrder: index })) });
-    await writeAudit(tx, { userId: user.id, projectId, action: "plan", entity: "SaleContract", entityId: contractId, changes: { installments: installments.length } });
+    if (!barterAmount.eq(dec(contract.barterAmount))) await tx.saleContract.update({ where: { id: contractId }, data: { barterAmount } });
+    await writeAudit(tx, {
+      userId: user.id,
+      projectId,
+      action: "plan",
+      entity: "SaleContract",
+      entityId: contractId,
+      changes: { installments: installments.length, ...(barterAmount.eq(dec(contract.barterAmount)) ? {} : { barterAmount: { from: contract.barterAmount.toString(), to: barterAmount.toString() } }) },
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Takas mahsubu
+// ---------------------------------------------------------------------------
+
+/** Takas mahsubu formu: harcama girilebilen (alt) maliyet kalemleri ve bloklar. */
+export async function getBarterOptions(projectId: string) {
+  await requireProjectCapability(projectId, "sales.manage");
+  const [items, blocks] = await Promise.all([
+    db.costItem.findMany({ where: { projectId, active: true }, orderBy: { sortOrder: "asc" }, select: { id: true, code: true, name: true, parentId: true } }),
+    db.block.findMany({ where: { projectId }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
+  ]);
+  const parents = new Set(items.map((i) => i.parentId).filter(Boolean));
+  return { costItems: items.filter((i) => !parents.has(i.id)).map(({ id, code, name }) => ({ id, code, name })), blocks };
+}
+
+export type BarterSettlementData = { date: Date; amount: Decimal; costItemId: string; blockId: string | null; description: string };
+
+/**
+ * Takas alıcısının yaptığı iş: maliyete onaylı ve "ödendi" bir harcama olarak yazılır, takas bakiyesinden
+ * düşülür. Kasadan para çıkmadığı için nakit akışında gider sayılmaz (satışın takas kısmı da tahsilat sayılmaz).
+ */
+export async function addBarterSettlement(projectId: string, contractId: string, data: BarterSettlementData) {
+  const { user } = await requireProjectCapability(projectId, "sales.manage");
+  return db.$transaction(async (tx) => {
+    const contract = await tx.saleContract.findFirst({ where: { id: contractId, projectId, status: "ACTIVE" }, include: { customer: { select: { name: true } }, unit: { select: { doorNo: true } } } });
+    if (!contract) throw new ActionError("Sözleşme bulunamadı.");
+    if (dec(contract.barterAmount).lte(0)) throw new ActionError("Bu satışta takas tutarı yok; önce ödeme planından takas tutarını girin.");
+    const item = await tx.costItem.findFirst({ where: { id: data.costItemId, projectId }, select: { active: true, _count: { select: { children: true } } } });
+    if (!item) throw new ActionError("Maliyet kalemi bu projede yok.");
+    if (!item.active) throw new ActionError("Pasif maliyet kalemine harcama girilemez.");
+    if (item._count.children > 0) throw new ActionError("Ana gruba değil, alt kaleme girin.");
+    if (data.blockId && !(await tx.block.count({ where: { id: data.blockId, projectId } }))) throw new ActionError("Blok bu projede yok.");
+    const amount = data.amount.toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+    const expense = await tx.expense.create({
+      data: {
+        projectId,
+        kind: "EXPENSE",
+        date: data.date,
+        costItemId: data.costItemId,
+        blockId: data.blockId,
+        description: `Takas mahsubu · ${contract.customer.name} (No ${contract.unit.doorNo}) · ${data.description}`,
+        currency: "TRY",
+        exchangeRate: 1,
+        vatRate: 0,
+        netAmount: amount,
+        vatAmount: 0,
+        totalAmount: amount,
+        netAmountTry: amount,
+        vatAmountTry: 0,
+        totalAmountTry: amount,
+        documentType: "NONE",
+        paymentStatus: "PAID",
+        paidAt: data.date,
+        approvalStatus: "APPROVED",
+        approvedById: user.id,
+        approvedAt: new Date(),
+        createdById: user.id,
+        barterContractId: contractId,
+      },
+    });
+    await writeAudit(tx, { userId: user.id, projectId, action: "barter", entity: "SaleContract", entityId: contractId, changes: { expenseId: expense.id, amount: amount.toString(), date: data.date.toISOString().slice(0, 10) } });
+    return expense.id;
+  });
+}
+
+/** Takas mahsubunu siler (maliyet kaydı silinmiş işaretlenir, takas bakiyesi geri artar). */
+export async function deleteBarterSettlement(projectId: string, expenseId: string) {
+  const { user } = await requireProjectCapability(projectId, "sales.manage");
+  await db.$transaction(async (tx) => {
+    const e = await tx.expense.findFirst({ where: { id: expenseId, projectId, deletedAt: null, barterContractId: { not: null } } });
+    if (!e) throw new ActionError("Takas mahsubu bulunamadı.");
+    await tx.expense.update({ where: { id: expenseId }, data: { deletedAt: new Date() } });
+    await writeAudit(tx, { userId: user.id, projectId, action: "delete", entity: "Expense", entityId: expenseId, changes: { barterContractId: e.barterContractId, totalAmountTry: e.totalAmountTry.toString() } });
   });
 }
 
@@ -409,7 +529,7 @@ export async function getCollections(projectId: string) {
   const today = todayUtc();
   const contracts = await db.saleContract.findMany({
     where: { projectId, status: "ACTIVE" },
-    include: { unit: { include: unitInclude }, customer: { select: { id: true, name: true, phone: true } }, installments: true, collections: { orderBy: { date: "desc" } } },
+    include: { unit: { include: unitInclude }, customer: { select: { id: true, name: true, phone: true } }, installments: true, collections: { orderBy: { date: "desc" } }, ...barterInclude },
   });
   const horizon = new Date(today.getTime() + 30 * 86_400_000);
   const items = contracts.flatMap((c) => {
@@ -451,7 +571,7 @@ export async function salesSummaries(projectIds: string[]) {
   await getAccess();
   const today = todayUtc();
   const [contracts, unitCounts] = await Promise.all([
-    db.saleContract.findMany({ where: { projectId: { in: projectIds }, status: "ACTIVE" }, include: { installments: true, collections: true } }),
+    db.saleContract.findMany({ where: { projectId: { in: projectIds }, status: "ACTIVE" }, include: { installments: true, collections: true, ...barterInclude } }),
     db.unit.groupBy({ by: ["projectId"], where: { projectId: { in: projectIds }, owner: "CONTRACTOR" }, _count: { _all: true } }),
   ]);
   const result = new Map<string, { sold: number; contractorUnits: number; salesTry: Decimal; collectedTry: Decimal; remainingTry: Decimal; overdueTry: Decimal; overdueCount: number }>();
@@ -477,7 +597,7 @@ export async function getCollectionsExport(projectId: string) {
   const today = todayUtc();
   const contracts = await db.saleContract.findMany({
     where: { projectId, status: "ACTIVE" },
-    include: { unit: { include: unitInclude }, customer: { select: { name: true, phone: true } }, installments: true, collections: { orderBy: { date: "asc" } } },
+    include: { unit: { include: unitInclude }, customer: { select: { name: true, phone: true } }, installments: true, collections: { orderBy: { date: "asc" } }, ...barterInclude },
   });
   return {
     installments: contracts

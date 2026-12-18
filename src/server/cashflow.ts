@@ -116,7 +116,8 @@ async function cashInputs(projectId: string) {
   const today = new Date();
   const [expenses, billings, shares, contracts, units, control, rawLines, scheduleEntries, items, pricing, allocations, draws, rates] = await Promise.all([
     db.expense.findMany({
-      where: { projectId, deletedAt: null, kind: { in: ["EXPENSE", "ADVANCE"] }, approvalStatus: { not: "REJECTED" } },
+      // Takas mahsupları maliyettir ama kasadan para çıkmaz (satışın takas kısmı da tahsilat sayılmaz).
+      where: { projectId, deletedAt: null, kind: { in: ["EXPENSE", "ADVANCE"] }, approvalStatus: { not: "REJECTED" }, barterContractId: null },
       select: { date: true, dueDate: true, paidAt: true, paymentStatus: true, totalAmountTry: true, currency: true },
     }),
     db.progressBilling.findMany({ where: { projectId, status: "APPROVED" }, select: { date: true, dueDate: true, paidAt: true, paymentStatus: true, payableAmount: true } }),
