@@ -25,10 +25,11 @@ export type MachineFormValues = {
   status: string;
   usageUnit: string;
   internalRate: string;
+  rentalRate: string;
   notes: string;
 };
 
-export const EMPTY_MACHINE: MachineFormValues = { code: "", name: "", category: "", brand: "", model: "", plateOrSerial: "", year: "", status: "ACTIVE", usageUnit: "HOUR", internalRate: "", notes: "" };
+export const EMPTY_MACHINE: MachineFormValues = { code: "", name: "", category: "", brand: "", model: "", plateOrSerial: "", year: "", status: "ACTIVE", usageUnit: "HOUR", internalRate: "", rentalRate: "", notes: "" };
 
 const CATEGORIES = ["Ekskavatör", "Beko loder", "Loder", "Dozer", "Greyder", "Silindir", "Kamyon", "Damperli kamyon", "Vinç", "Mobil vinç", "Forklift", "Jeneratör", "Kompresör", "Beton pompası", "Transmikser"];
 
@@ -67,6 +68,9 @@ export function MachineForm({ machineId, initial }: { machineId: string | null; 
           </FormField>
           <FormField id="m-rate" label="İç kullanım ücreti" error={fieldErrors.internalRate} hint={`TL / ${unit}, KDV hariç. Puantajda projeye bu ücretle yazılır.`}>
             <Input id="m-rate" inputMode="decimal" value={f.internalRate} onChange={(e) => set({ internalRate: e.target.value })} />
+          </FormField>
+          <FormField id="m-rent" label="Dışarıya kiralama ücreti" error={fieldErrors.rentalRate} hint={`TL / ${unit}, KDV hariç. Kiralama puantajında önerilir.`}>
+            <Input id="m-rent" inputMode="decimal" value={f.rentalRate} onChange={(e) => set({ rentalRate: e.target.value })} />
           </FormField>
         </div>
         <FormMore title="Ayrıntılar: marka, model, plaka / seri no, yıl, durum, not" hasValue={Boolean(f.brand || f.model || f.plateOrSerial || f.year || f.notes || f.status !== "ACTIVE")}>

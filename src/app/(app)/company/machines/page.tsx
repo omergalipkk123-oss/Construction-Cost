@@ -29,6 +29,8 @@ export default async function MachinesPage() {
   const active = machines.filter((m) => m.status === "ACTIVE");
   const hours = active.filter((m) => m.usageUnit === "HOUR").reduce((s, m) => s + Number(m.thisMonthQty), 0);
   const days = active.filter((m) => m.usageUnit === "DAY").reduce((s, m) => s + Number(m.thisMonthQty), 0);
+  const rentHours = active.filter((m) => m.usageUnit === "HOUR").reduce((s, m) => s + Number(m.thisMonthRentalQty), 0);
+  const rentDays = active.filter((m) => m.usageUnit === "DAY").reduce((s, m) => s + Number(m.thisMonthRentalQty), 0);
 
   return (
     <>
@@ -52,7 +54,7 @@ export default async function MachinesPage() {
             <p className="font-medium">Henüz makine yok.</p>
             <p className="text-muted-foreground">
               1) “Makine ekle” ile makineyi tanımlayın (kod, ad, iç kullanım ücreti). 2) Makine sayfasında satın alma bedelini, kredi taksitlerini, yakıt ve bakım giderlerini “Hareket
-              ekle” ile girin. 3) Makine bir projede çalıştıkça “Çalışma gir” ile puantaj yazın; bu, projeye maliyet olarak geçer. Kümülatif nakit akışı kendiliğinden çıkar.
+              ekle” ile girin. 3) Makine bir projede çalıştıkça “Çalışma gir” ile puantaj yazın; bu, projeye maliyet olarak geçer. Dışarıya kiraladığınızda “Kiralama gir” ile müşteri, saat ve ücreti girin. Kümülatif nakit akışı kendiliğinden çıkar.
             </p>
           </CardContent>
         </Card>
@@ -63,7 +65,11 @@ export default async function MachinesPage() {
               <Figure label="Aktif makine" value={String(active.length)} note={`${machines.length} kayıtlı`} />
               <Figure label="Filo net nakit" value={formatMoney(fleet.totals.net)} tone={fleet.totals.net.isNegative() ? "warn" : undefined} note="Kümülatif, giren − çıkan" />
               <Figure label="İç kullanım dahil" value={formatMoney(fleet.totals.netWithUsage)} tone={fleet.totals.netWithUsage.isNegative() ? "warn" : undefined} note="Projelerdeki çalışmanın değeri eklenmiş" />
-              <Figure label="Bu ay çalışma" value={[hours ? `${formatNumber(hours)} saat` : null, days ? `${formatNumber(days)} gün` : null].filter(Boolean).join(" + ") || "—"} />
+              <Figure
+                label="Bu ay çalışma"
+                value={[hours ? `${formatNumber(hours)} saat` : null, days ? `${formatNumber(days)} gün` : null].filter(Boolean).join(" + ") || "—"}
+                note={rentHours || rentDays ? `Dışarıya kiralama: ${[rentHours ? `${formatNumber(rentHours)} saat` : null, rentDays ? `${formatNumber(rentDays)} gün` : null].filter(Boolean).join(" + ")}` : "Projelerde"}
+              />
               <MoreFigures>
                 <Figure label="Nakit girişi" value={formatMoney(fleet.totals.cashIn)} />
                 <Figure label="Nakit çıkışı" value={formatMoney(fleet.totals.cashOut)} />
@@ -118,7 +124,10 @@ export default async function MachinesPage() {
                       <td className="px-2 py-2">
                         <Badge variant={m.status === "ACTIVE" ? "outline" : "secondary"}>{MACHINE_STATUS_LABELS[m.status]}</Badge>
                       </td>
-                      <td className="px-2 py-2 text-right tabular-nums">{m.thisMonthQty.isZero() ? "—" : `${formatNumber(m.thisMonthQty)} ${unit}`}</td>
+                      <td className="px-2 py-2 text-right tabular-nums">
+                        {m.thisMonthQty.isZero() ? "—" : `${formatNumber(m.thisMonthQty)} ${unit}`}
+                        {!m.thisMonthRentalQty.isZero() && <span className="block text-xs text-muted-foreground">kiralama {formatNumber(m.thisMonthRentalQty)} {unit}</span>}
+                      </td>
                       <td className="px-2 py-2 text-right tabular-nums">{formatMoney(t.cashOut)}</td>
                       <td className="px-2 py-2 text-right tabular-nums">{formatMoney(t.cashIn)}</td>
                       <td className={cn("px-2 py-2 text-right font-medium tabular-nums", t.net.isNegative() && "text-destructive")}>{formatMoney(t.net)}</td>

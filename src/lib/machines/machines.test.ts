@@ -1,7 +1,7 @@
 import Decimal from "decimal.js";
 import { describe, expect, it } from "vitest";
 import { monthIndex } from "@/lib/cashflow/cashflow";
-import { combineMachineFlows, entryMonth, machineCashEvents, machineCashFlow, usageAmount, type MachineEntryInput, type MachineUsageInput } from "./machines";
+import { combineMachineFlows, entryMonth, machineCashEvents, machineCashFlow, rentalAmounts, rentalsByCustomer, usageAmount, type MachineEntryInput, type MachineUsageInput } from "./machines";
 
 const d = (v: string | number) => new Decimal(v);
 const c = monthIndex(new Date("2026-10-15T00:00:00Z"));
@@ -74,5 +74,34 @@ describe("makine nakit akışı", () => {
     expect(events.filter((e) => e.kind === "machineIn").map((e) => money(e.amount))).toEqual(["120000"]);
     expect(events.find((e) => !e.done && e.month === c + 1)?.kind).toBe("machineOut");
     expect(usageAmount(d("7.5"), d("1333.33")).toString()).toBe("9999.98");
+  });
+
+  it("dış kiralama: tutar ve KDV, çalışma miktarı birim maliyete girer", () => {
+    const a = rentalAmounts(d("7.5"), d(2_000), d(20));
+    expect(a.amount.toFixed(2)).toBe("15000.00");
+    expect(a.vatAmount.toFixed(2)).toBe("3000.00");
+    expect(a.totalAmount.toFixed(2)).toBe("18000.00");
+    const withRent = machineCashFlow(entries, usages, c, [{ date: at(-1), quantity: d(20) }]);
+    const without = machineCashFlow(entries, usages, c);
+    expect(withRent.totals.rentalQty.toString()).toBe("20");
+    expect(withRent.rows.find((r) => r.month === c - 1)?.rentalQty.toString()).toBe("20");
+    // işletme maliyeti aynı, çalışma arttığı için saat başı maliyet düşer
+    expect(withRent.totals.operatingCost.eq(without.totals.operatingCost)).toBe(true);
+    expect(withRent.totals.operatingCostPerUnit!.lt(without.totals.operatingCostPerUnit!)).toBe(true);
+    expect(combineMachineFlows([withRent, without], c).totals.rentalQty.toString()).toBe("20");
+  });
+
+  it("dış kiralama: müşteri bazında özet (büyük/küçük harf birleşir)", () => {
+    const rows = rentalsByCustomer([
+      { customer: "Yılmaz İnşaat", date: at(-2), quantity: d(8), totalAmount: d(19_200), paid: true },
+      { customer: "YILMAZ İNŞAAT ", date: at(-1), quantity: d(6), totalAmount: d(14_400), paid: false },
+      { customer: "Kaya Hafriyat", date: at(-1), quantity: d(4), totalAmount: d(9_600), paid: false },
+    ]);
+    expect(rows.map((r) => r.customer)).toEqual(["Yılmaz İnşaat", "Kaya Hafriyat"]);
+    expect(rows[0].count).toBe(2);
+    expect(rows[0].quantity.toString()).toBe("14");
+    expect(money(rows[0].collected)).toBe("19200");
+    expect(money(rows[0].open)).toBe("14400");
+    expect(rows[0].lastDate.getTime()).toBe(at(-1).getTime());
   });
 });
