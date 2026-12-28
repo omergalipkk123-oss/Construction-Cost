@@ -4,11 +4,14 @@ import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import {
   BanknoteIcon,
+  CalculatorIcon,
   Building2Icon,
   CalendarClockIcon,
   FileSignatureIcon,
   GaugeIcon,
   HandshakeIcon,
+  HardHatIcon,
+  LandmarkIcon,
   LayoutGridIcon,
   type LucideIcon,
   ReceiptTextIcon,
@@ -26,6 +29,7 @@ import type { ShellProject } from "./types";
 
 const PROJECT_ICONS: Record<string, LucideIcon> = {
   panel: GaugeIcon,
+  progress: HardHatIcon,
   expenses: ReceiptTextIcon,
   building: Building2Icon,
   budget: WalletIcon,
@@ -37,6 +41,8 @@ const COMPANY_ICONS: Record<string, LucideIcon> = {
   portfolio: LayoutGridIcon,
   purchasing: HandshakeIcon,
   machines: TractorIcon,
+  bank: LandmarkIcon,
+  estimate: CalculatorIcon,
   payments: CalendarClockIcon,
   reports: TrendingUpIcon,
   settings: SettingsIcon,

@@ -58,6 +58,12 @@ export type Capability =
   // İş makineleri
   | "machine.view"
   | "machine.manage"
+  // Şantiye ilerlemesi
+  | "siteProgress.edit"
+  // Banka hesapları ve maliyet tahmini (şirket geneli)
+  | "bank.view"
+  | "bank.manage"
+  | "estimate.use"
   // Faz 3 – bina ve bütçe
   | "units.edit"
   | "library.view"
@@ -131,6 +137,14 @@ const CAPABILITIES: Record<Capability, readonly Role[]> = {
   "machine.view": [Role.yonetici, Role.teknik_ofis, Role.muhasebe, Role.satin_alma, Role.dis_muhasebeci],
   /** Makine ekleme, nakit hareketi ve puantaj girişi (puantaj projeye maliyet yazar) */
   "machine.manage": [Role.yonetici, Role.muhasebe, Role.satin_alma],
+  /** Şantiye ilerleme yüzdelerini güncellemek ve aşamaları düzenlemek */
+  "siteProgress.edit": [Role.yonetici, Role.teknik_ofis, Role.santiye_sefi],
+  /** Şirket banka hesaplarını ve bakiyelerini görmek */
+  "bank.view": [Role.yonetici, Role.muhasebe, Role.dis_muhasebeci],
+  /** Banka hesabı açmak, hareket / virman / bakiye eşitleme girmek */
+  "bank.manage": [Role.yonetici, Role.muhasebe],
+  /** Tabla alanından tahmini maliyet hesaplayıcı */
+  "estimate.use": [Role.yonetici, Role.teknik_ofis, Role.muhasebe, Role.satin_alma],
   /** Taşeron sözleşmeleri ve hakedişler (proje bazında); şantiye şefi miktarları görür */
   "contract.view": [
     Role.yonetici,

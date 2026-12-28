@@ -17,6 +17,11 @@ export const PROJECT_MODULES: readonly ModuleDef[] = [
     description: "Projenin özet bilgileri, blokları ve durumu.",
   },
   {
+    key: "progress",
+    label: "Şantiye ilerlemesi",
+    description: "İş aşamalarının tamamlanma yüzdeleri, binanın genel ilerlemesi ve plana göre durum.",
+  },
+  {
     key: "expenses",
     label: "Harcamalar",
     description: "Harcama girişi (mobil, tablo modu, Excel), onay ve ödeme durumu.",
@@ -138,6 +143,20 @@ export const COMPANY_MODULES: readonly (ModuleDef & { href: string })[] = [
     description: "İş makinelerinin nakit hareketleri, projelerde çalışması (puantaj) ve kümülatif nakit akışı.",
   },
   {
+    key: "bank",
+    href: "/company/bank-accounts",
+    label: "Banka hesapları",
+    capability: "bank.view",
+    description: "Şirketin banka hesapları ve kasası: ayrı ayrı güncel bakiye, giriş / çıkış, virman, bakiye eşitleme.",
+  },
+  {
+    key: "estimate",
+    href: "/company/estimate",
+    label: "Maliyet tahmini",
+    capability: "estimate.use",
+    description: "Tabla alanı ve kat sayısından inşaat alanı ve tahmini maliyet; kalem dağılımı.",
+  },
+  {
     key: "payables",
     href: "/company/payables",
     label: "Vade listesi",
@@ -183,7 +202,7 @@ export const COMPANY_MODULES: readonly (ModuleDef & { href: string })[] = [
 ];
 
 /**
- * Sadeleştirilmiş menü: proje 6, şirket 5 bölüm. Her bölümün alt ekranları sayfanın üstünde
+ * Sadeleştirilmiş menü: proje ve şirket bölümleri. Her bölümün alt ekranları sayfanın üstünde
  * sekme olarak çıkar. `advanced` sekmeler basit görünümde gizlenir (adresle yine açılır).
  */
 export type SectionTab = { key: string; label: string; advanced?: boolean };
@@ -191,6 +210,7 @@ export type NavSection = { id: string; label: string; description: string; tabs:
 
 export const PROJECT_SECTIONS: readonly NavSection[] = [
   { id: "panel", label: "Proje paneli", description: "Projenin özeti ve sıradaki işler.", tabs: [{ key: "", label: "Proje paneli" }] },
+  { id: "progress", label: "Şantiye ilerlemesi", description: "İnşaatın aşama aşama yüzde kaçının bittiği.", tabs: [{ key: "progress", label: "Şantiye ilerlemesi" }] },
   {
     id: "expenses",
     label: "Harcamalar",
@@ -269,6 +289,18 @@ export const COMPANY_SECTIONS: readonly NavSection[] = [
     label: "Makineler",
     description: "İş makineleri ve kümülatif nakit akışı.",
     tabs: [{ key: "machines", label: "Makineler" }],
+  },
+  {
+    id: "bank",
+    label: "Banka hesapları",
+    description: "Hesap hesap güncel bakiyeler.",
+    tabs: [{ key: "bank", label: "Banka hesapları" }],
+  },
+  {
+    id: "estimate",
+    label: "Maliyet tahmini",
+    description: "Tabla m²'den tahmini maliyet.",
+    tabs: [{ key: "estimate", label: "Maliyet tahmini" }],
   },
   {
     id: "payments",

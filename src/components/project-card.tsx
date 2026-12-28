@@ -49,6 +49,7 @@ export function ProjectCard({
   budget,
   control,
   sales,
+  progress,
 }: {
   project: ProjectCardData;
   spend?: SpendSummary | null;
@@ -56,6 +57,8 @@ export function ProjectCard({
   /** Bütçe kontrolü özeti (EAC, sapma, ilerleme) */
   control?: { eac: { toString(): string }; variance: { toString(): string }; progress: { toString(): string } | null } | null;
   /** Satış ve tahsilat özeti (yetkisi yoksa undefined) */
+  /** Şantiye ilerlemesi (aşama girilmediyse yok) */
+  progress?: { overall: { toString(): string } } | null;
   sales?: { sold: number; contractorUnits: number; salesTry: { toString(): string }; collectedTry: { toString(): string }; overdueTry: { toString(): string }; overdueCount: number };
 }) {
   const area = totalConstructionArea(project.blocks);
@@ -92,6 +95,16 @@ export function ProjectCard({
               {project.durationMonths ? ` · ${project.durationMonths} ay` : ""}
             </span>
           </div>
+          {progress && (
+            <div className="grid gap-1">
+              <span className="flex justify-between text-xs text-muted-foreground">
+                Şantiye ilerlemesi <span className="font-medium text-foreground tabular-nums">%{formatNumber(progress.overall, 1)}</span>
+              </span>
+              <span className="h-2 overflow-hidden rounded-full bg-muted">
+                <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.min(100, Number(progress.overall.toString()))}%` }} />
+              </span>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-3 border-t pt-3">
             {budget !== undefined ? <SpendFigure label="Bütçe (KDV hariç)" value={budget ?? 0} /> : <div />}
             {spend !== undefined ? (

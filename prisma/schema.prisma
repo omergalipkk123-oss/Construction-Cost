@@ -84,6 +84,9 @@ model User {
   priceLists       PriceList[]           @relation("PriceListApprovedBy")
   saleContracts    SaleContract[]        @relation("SaleContractCreatedBy")
   collections      Collection[]          @relation("CollectionCreatedBy")
+  progressUpdates  ProgressUpdate[]      @relation("ProgressUpdateCreatedBy")
+  bankAccounts     BankAccount[]         @relation("BankAccountCreatedBy")
+  bankTransactions BankTransaction[]     @relation("BankTransactionCreatedBy")
 }
 
 /// Oturum. `id`, tarayıcıdaki çerez değerinin SHA-256 özetidir; düz token saklanmaz.
@@ -167,6 +170,9 @@ model Project {
   cashFlowSetting       CashFlowSetting?
   scheduleEntries       ScheduleEntry[]
   scenarios             Scenario[]
+  progressStages        ProgressStage[]
+  progressUpdates       ProgressUpdate[]
+  bankTransactions      BankTransaction[]
 
   @@index([status])
 }
@@ -1675,4 +1681,109 @@ model MachineUsage {
 
   @@index([machineId, date])
   @@index([projectId])
+}
+
+// ---------------------------------------------------------------------------
+// Şantiye ilerlemesi
+// ---------------------------------------------------------------------------
+
+/// Projenin iş aşaması (hafriyat, temel, kaba inşaat …): projedeki ağırlığı ve tamamlanma yüzdesi.
+model ProgressStage {
+  id           String    @id @default(cuid())
+  projectId    String
+  name         String
+  /// Aşamanın projedeki payı; genel ilerleme ağırlıklı ortalamadır (toplamın 100 olması önerilir)
+  weight       Decimal   @db.Decimal(6, 2)
+  /// Son girilen tamamlanma yüzdesi (0–100)
+  percent      Decimal   @default(0) @db.Decimal(5, 2)
+  plannedStart DateTime? @db.Date
+  plannedEnd   DateTime? @db.Date
+  note         String?
+  sortOrder    Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  project Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  updates ProgressUpdate[]
+
+  @@index([projectId, sortOrder])
+}
+
+/// İlerleme geçmişi: bir tarihte aşamanın ulaştığı yüzde.
+model ProgressUpdate {
+  id          String   @id @default(cuid())
+  projectId   String
+  stageId     String
+  date        DateTime @db.Date
+  percent     Decimal  @db.Decimal(5, 2)
+  note        String?
+  createdById String
+  createdAt   DateTime @default(now())
+
+  project   Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  stage     ProgressStage @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  createdBy User          @relation("ProgressUpdateCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([projectId, date])
+  @@index([stageId, date])
+}
+
+// ---------------------------------------------------------------------------
+// Banka hesapları (şirket geneli)
+// ---------------------------------------------------------------------------
+
+/// Şirketin banka hesabı (veya kasa). Bakiye = açılış bakiyesi + hareketlerin toplamı.
+model BankAccount {
+  id             String   @id @default(cuid())
+  name           String
+  bank           String?
+  branch         String?
+  iban           String?
+  currency       Currency @default(TRY)
+  openingBalance Decimal  @default(0) @db.Decimal(18, 2)
+  openingDate    DateTime @db.Date
+  active         Boolean  @default(true)
+  notes          String?
+  sortOrder      Int      @default(0)
+  createdById    String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  createdBy    User              @relation("BankAccountCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  transactions BankTransaction[]
+}
+
+enum BankTransactionType {
+  /// Para girişi
+  IN
+  /// Para çıkışı
+  OUT
+  /// Hesaplar arası virman (iki hareket, aynı transferGroupId)
+  TRANSFER
+  /// Bakiye eşitleme: bankadaki gerçek bakiyeyle fark
+  ADJUSTMENT
+}
+
+/// Banka hesabı hareketi. Tutar işaretlidir: giriş artı, çıkış eksi (hesabın para biriminde).
+model BankTransaction {
+  id              String              @id @default(cuid())
+  accountId       String
+  date            DateTime            @db.Date
+  type            BankTransactionType
+  amount          Decimal             @db.Decimal(18, 2)
+  description     String?
+  counterparty    String?
+  /// İlgili proje (bilgi)
+  projectId       String?
+  transferGroupId String?
+  createdById     String
+  createdAt       DateTime            @default(now())
+  deletedAt       DateTime?
+
+  account   BankAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  project   Project?    @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  createdBy User        @relation("BankTransactionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([accountId, date])
+  @@index([transferGroupId])
 }

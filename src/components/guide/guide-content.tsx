@@ -486,6 +486,18 @@ export function GuideContent({ print = false }: { print?: boolean }) {
           </p>
           <Shot eager={print} src="38-vade-listesi" alt="Vade listesi" />
         </GuideStep>
+        <GuideStep n="5" title="Şantiye ilerlemesi (yüzde)">
+          <p>
+            Projede <Nav>Şantiye ilerlemesi</Nav> sayfasını açın. İlk seferde <Nav>Önerilen aşamaları ekle</Nav> ile hafriyattan peyzaja 12 iş aşaması ağırlıklarıyla gelir (kaba inşaat %30,
+            ince işler %14 …); adlarını ve ağırlıklarını değiştirebilir, aşama ekleyip silebilirsiniz. İsterseniz her aşamaya planlanan başlangıç ve bitiş tarihi yazın.
+          </p>
+          <p>
+            Şantiyede iş ilerledikçe <Nav>İlerlemeyi güncelle</Nav>: her aşamanın yüzde kaçının bittiğini 0 / 25 / 50 / 75 / 100 düğmeleriyle ya da elle girin (telefondan da kolay). Genel
+            ilerleme ağırlıklı ortalamadır; tarih girilen aşamalarda “plana göre olması gereken” yüzde ve geciken aşamalar da gösterilir. Her güncelleme geçmişe yazılır, grafik çıkar. Genel
+            yüzde proje panelinde ve portföy kartlarında da görünür.
+          </p>
+          <Tip tone="calc">Kaba inşaat (%30) tamam, tesisat (%12) yarıda, diğerleri başlamadı → 30 × 1 + 12 × 0,5 = genel <b>%36</b>.</Tip>
+        </GuideStep>
       </GuideSection>
 
       {/* 5 */}
@@ -656,6 +668,25 @@ export function GuideContent({ print = false }: { print?: boolean }) {
             <Nav>Raporlar</Nav>: maliyet kalemine, aya, bloğa ve tedarikçiye göre harcamalar; kayıtlar Excel olarak indirilir. Şirket geneli <Nav>Şirket raporları → Projeler arası</Nav> projeleri m² maliyeti,
             bütçe, tahmini tamamlanma maliyeti, gelir ve beklenen kârla karşılaştırır.
           </p>
+        </GuideStep>
+        <GuideStep n="5" title="Banka hesapları">
+          <p>
+            <Nav>Banka hesapları</Nav> sayfasında <Nav>Hesap ekle</Nav> ile her banka hesabını (isterseniz kasayı da) bugünkü bakiyesiyle açın. Hesabın sayfasında <Nav>Para girişi</Nav>,{" "}
+            <Nav>Para çıkışı</Nav> ve hesaplar arası <Nav>Virman</Nav> girilir; her hesabın güncel bakiyesi, aylık özeti ve hareket listesi ayrı ayrı görünür. Ana sayfada tüm hesapların toplamı
+            (döviz hesapları son kurla TL karşılığı) çıkar.
+          </p>
+          <Tip>
+            Her hareketi tek tek girmek zorunda değilsiniz: arada bir bankanın gösterdiği bakiyeyi <Nav>Bakiyeyi eşitle</Nav> ile yazın; fark tek bir düzeltme kaydı olarak eklenir. Buradaki
+            kayıtlar yalnız banka bakiyesini değiştirir; proje harcaması ve tahsilat kendi ekranlarından girilir.
+          </Tip>
+        </GuideStep>
+        <GuideStep n="6" title="Maliyet tahmini (tabla alanından)">
+          <p>
+            <Nav>Maliyet tahmini</Nav> sayfasında tabla alanını, zemin dahil kat adedini ve bodrum sayısını yazın; inşaat alanı = tabla × kat (+ bodrum). m² maliyetini elle girin ya da
+            tamamlanmış bir projenizin gerçek maliyetinden seçin (aylık artış oranıyla bugüne güncellenir). Sonuç: tahmini toplam maliyet, kalem kalem dağılım, tahmini net satılabilir alan ve
+            daire sayısı; satış fiyatı girerseniz kâr tahmini. <Nav>Yazdır</Nav> ile PDF alınabilir.
+          </p>
+          <Tip tone="calc">Tabla 250 m², zemin + 4 kat, 1 bodrum → 1.500 m² inşaat alanı × 20.000 TL = 30 milyon yapım + %5 beklenmeyen = 31,5 milyon TL.</Tip>
         </GuideStep>
       </GuideSection>
 
