@@ -16,6 +16,7 @@ import { listProjects } from "@/server/projects";
 import { AlertList } from "@/components/purchasing/shared";
 import { budgetTotals } from "@/server/budget";
 import { controlSummaries } from "@/server/control";
+import { progressSummaries } from "@/server/progress";
 import { salesSummaries } from "@/server/sales";
 import { connectionAlertOverview } from "@/server/connections";
 import { listPayables, spendSummaries } from "@/server/reports";
@@ -33,7 +34,12 @@ export default async function PortfolioPage() {
   ]);
   const budgetProjects = projects.filter((p) => hasCapability(projectRole(scope, p.id), "budget.view")).map((p) => p.id);
   const salesProjects = projects.filter((p) => hasCapability(projectRole(scope, p.id), "sales.view")).map((p) => p.id);
-  const [budgets, controls, sales] = await Promise.all([budgetTotals(budgetProjects), controlSummaries(budgetProjects), salesSummaries(salesProjects)]);
+  const [budgets, controls, sales, progress] = await Promise.all([
+    budgetTotals(budgetProjects),
+    controlSummaries(budgetProjects),
+    salesSummaries(salesProjects),
+    progressSummaries(projects.map((p) => p.id)),
+  ]);
   const salesTotals = [...sales.values()].reduce(
     (acc, v) => ({ collected: acc.collected.plus(v.collectedTry), remaining: acc.remaining.plus(v.remainingTry), overdue: acc.overdue.plus(v.overdueTry), overdueCount: acc.overdueCount + v.overdueCount }),
     { collected: new Decimal(0), remaining: new Decimal(0), overdue: new Decimal(0), overdueCount: 0 },
@@ -193,6 +199,7 @@ export default async function PortfolioPage() {
               budget={budgets.has(project.id) ? budgets.get(project.id) : undefined}
               control={controls.get(project.id) ?? null}
               sales={sales.get(project.id)}
+              progress={progress.get(project.id)}
             />
           ))}
         </div>

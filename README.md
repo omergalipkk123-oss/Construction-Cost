@@ -396,6 +396,32 @@ program yine tarayıcıdan kullanılır.
 - **PDF çıktılar** (tarayıcıda “Yazdır → PDF olarak kaydet”): hakediş (imza alanlı), müşteri ödeme
   planı (satış sözleşmesi ekranında “Ödeme planı (PDF)”), fiyat listesi.
 
+### Şantiye ilerlemesi
+
+- Projede **Şantiye ilerlemesi**: iş aşamaları (ad, ağırlık %, isteğe bağlı planlanan başlangıç / bitiş) ve tamamlanma yüzdesi.
+  “Önerilen aşamaları ekle” 12 aşamayı (toplam ağırlık 100) ekler. Genel ilerleme = Σ ağırlık × yüzde ÷ Σ ağırlık.
+- “İlerlemeyi güncelle”: bir tarihte aşamaların yüzdeleri (yalnız değişenler geçmişe yazılır); geçmiş grafiği, plana göre
+  beklenen yüzde, geciken / geride aşamalar. Genel yüzde proje panelinde ve portföy kartlarında görünür.
+- Yetki: güncelleme yönetici, teknik ofis, şantiye şefi; görüntüleme projeye erişimi olan herkes.
+
+### Banka hesapları
+
+- Şirket geneli **Banka hesapları**: hesap (ad, banka, şube, IBAN, para birimi, açılış bakiyesi ve tarihi). Bakiye = açılış +
+  hareketler. Hareket türleri: giriş, çıkış, hesaplar arası virman (iki taraf birlikte; farklı para biriminde giren tutar ayrıca),
+  bakiye eşitleme (bankadaki gerçek bakiye − programdaki bakiye farkı tek kayıt).
+- Hesap sayfasında yürüyen bakiye, aylık giriş / çıkış ve ay sonu bakiyesi; listede toplam bakiye (döviz son kurla TL).
+- Bu kayıtlar proje harcamalarından ve nakit akışından bağımsızdır (banka bakiyesi takibi).
+- Yetki: görüntüleme yönetici, muhasebe, dış muhasebeci; giriş yönetici, muhasebe.
+
+### Maliyet tahmini
+
+- Şirket geneli **Maliyet tahmini**: tabla alanı × zemin üstü kat + bodrum alanı × bodrum kat = inşaat alanı; × m² maliyeti
+  (bodrum katsayısıyla) = yapım maliyeti; + beklenmeyen giderler % + götürü ek giderler = tahmini toplam (KDV ve arsa hariç).
+- m² maliyeti elle ya da bir projenin gerçekleşen harcamalarından (arsa hariç veya yalnız 03–12 yapım kalemleri ÷ inşaat alanı;
+  inşaat alanı yoksa net daire alanından yaklaşık), aylık artış oranıyla bugüne güncellenir.
+- Kalem dağılımı varsayılan oranlarla veya bir projenin gerçek dağılımıyla; net alan oranı, arsa sahibi payı ve net m² satış
+  fiyatıyla satılabilir alan, daire sayısı, satış ve kâr tahmini. Hesap tarayıcıda yapılır, kaydedilmez.
+
 ### Telefona uygulama gibi ekleme
 
 Telefonda programı açtıktan sonra tarayıcı menüsünden **“Ana ekrana ekle”** (Android / Chrome)

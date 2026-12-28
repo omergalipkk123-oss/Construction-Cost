@@ -27,6 +27,7 @@ import { controlSummaries } from "@/server/control";
 import { listTotals } from "@/server/pricing";
 import { cn } from "@/lib/utils";
 import { db } from "@/server/db";
+import { progressSummaries } from "@/server/progress";
 import { salesSummaries } from "@/server/sales";
 import { projectSetupSteps } from "@/server/setup";
 import { listContracts } from "@/server/contracts";
@@ -56,6 +57,7 @@ export default async function ProjectPanelPage({ params }: PageProps<"/projects/
   const control = canSeeBudget ? (await controlSummaries([projectId])).get(projectId) : undefined;
   const priceList = hasCapability(role, "priceList.view") ? (await listTotals([projectId])).get(projectId) : undefined;
   const sales = hasCapability(role, "sales.view") ? (await salesSummaries([projectId])).get(projectId) : undefined;
+  const progress = (await progressSummaries([projectId])).get(projectId);
   const team = hasCapability(role, "project.viewTeam") ? await listProjectTeam(projectId) : null;
   const setup = await projectSetupSteps(projectId, role);
   const cash = hasCapability(role, "cashflow.view") ? await getCashFlow(projectId).catch(() => null) : null;
@@ -137,6 +139,13 @@ export default async function ProjectPanelPage({ params }: PageProps<"/projects/
           </Card>
         )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <Question
+            q="İnşaat ne aşamada?"
+            term="Şantiye ilerlemesi"
+            href={`/projects/${project.id}/progress`}
+            value={progress ? `%${formatNumber(progress.overall, 1)}` : "Girilmedi"}
+            note={progress ? `${progress.stages} iş aşamasının ağırlıklı ortalaması` : "Şantiye ilerlemesi sayfasından aşamaları ekleyin"}
+          />
           {overview && !overview.ownOnly && (
             <Question
               q="Ne harcadık?"
