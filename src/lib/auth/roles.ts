@@ -64,6 +64,9 @@ export type Capability =
   | "bank.view"
   | "bank.manage"
   | "estimate.use"
+  // Stok (şirket geneli)
+  | "stock.view"
+  | "stock.manage"
   // Faz 3 – bina ve bütçe
   | "units.edit"
   | "library.view"
@@ -145,6 +148,10 @@ const CAPABILITIES: Record<Capability, readonly Role[]> = {
   "bank.manage": [Role.yonetici, Role.muhasebe],
   /** Tabla alanından tahmini maliyet hesaplayıcı */
   "estimate.use": [Role.yonetici, Role.teknik_ofis, Role.muhasebe, Role.satin_alma],
+  /** Stok listesini ve hareketlerini görmek */
+  "stock.view": [Role.yonetici, Role.teknik_ofis, Role.santiye_sefi, Role.muhasebe, Role.satin_alma, Role.dis_muhasebeci],
+  /** Malzeme kartı, depo / şantiye ve stok hareketi (giriş, çıkış, transfer, sayım) girmek */
+  "stock.manage": [Role.yonetici, Role.teknik_ofis, Role.santiye_sefi, Role.satin_alma],
   /** Taşeron sözleşmeleri ve hakedişler (proje bazında); şantiye şefi miktarları görür */
   "contract.view": [
     Role.yonetici,

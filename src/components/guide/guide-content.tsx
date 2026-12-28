@@ -669,7 +669,15 @@ export function GuideContent({ print = false }: { print?: boolean }) {
             bütçe, tahmini tamamlanma maliyeti, gelir ve beklenen kârla karşılaştırır.
           </p>
         </GuideStep>
-        <GuideStep n="5" title="Banka hesapları">
+        <GuideStep n="5" title="Stok">
+          <p>
+            <Nav>Stok</Nav> sayfasında <Nav>Malzeme ekle</Nav> ile malzemeyi açın (ad, birim, isterseniz kritik stok miktarı). Başlangıçta bir “Ana depo” vardır; şantiyeleri{" "}
+            <Nav>Depo / şantiye ekle</Nav> ile projesine bağlayarak ekleyin. Sonra: gelen malzeme için <Nav>Giriş</Nav> (birim fiyat yazarsanız stok değeri çıkar), şantiyeye gönderince{" "}
+            <Nav>Transfer</Nav>, kullanılınca <Nav>Çıkış</Nav> (hangi projede kullanıldığı). Arada bir <Nav>Sayım</Nav> ile saydığınız miktarı yazın; fark kendiliğinden düzeltilir.
+          </p>
+          <Tip>Stokta olmayan miktar çıkılamaz. Kritik stok altına düşen malzeme listede “Azaldı”, biten “Bitti” olarak görünür. Stok kayıtları harcama oluşturmaz; fatura ayrıca harcama olarak girilir.</Tip>
+        </GuideStep>
+        <GuideStep n="6" title="Banka hesapları">
           <p>
             <Nav>Banka hesapları</Nav> sayfasında <Nav>Hesap ekle</Nav> ile her banka hesabını (isterseniz kasayı da) bugünkü bakiyesiyle açın. Hesabın sayfasında <Nav>Para girişi</Nav>,{" "}
             <Nav>Para çıkışı</Nav> ve hesaplar arası <Nav>Virman</Nav> girilir; her hesabın güncel bakiyesi, aylık özeti ve hareket listesi ayrı ayrı görünür. Ana sayfada tüm hesapların toplamı
@@ -680,7 +688,7 @@ export function GuideContent({ print = false }: { print?: boolean }) {
             kayıtlar yalnız banka bakiyesini değiştirir; proje harcaması ve tahsilat kendi ekranlarından girilir.
           </Tip>
         </GuideStep>
-        <GuideStep n="6" title="Maliyet tahmini (tabla alanından)">
+        <GuideStep n="7" title="Maliyet tahmini (tabla alanından)">
           <p>
             <Nav>Maliyet tahmini</Nav> sayfasında tabla alanını, zemin dahil kat adedini ve bodrum sayısını yazın; inşaat alanı = tabla × kat (+ bodrum). m² maliyetini elle girin ya da
             tamamlanmış bir projenizin gerçek maliyetinden seçin (aylık artış oranıyla bugüne güncellenir). Sonuç: tahmini toplam maliyet, kalem kalem dağılım, tahmini net satılabilir alan ve

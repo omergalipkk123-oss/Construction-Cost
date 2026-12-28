@@ -143,6 +143,13 @@ export const COMPANY_MODULES: readonly (ModuleDef & { href: string })[] = [
     description: "İş makinelerinin nakit hareketleri, projelerde çalışması (puantaj) ve kümülatif nakit akışı.",
   },
   {
+    key: "stock",
+    href: "/company/stock",
+    label: "Stok",
+    capability: "stock.view",
+    description: "Depo ve şantiyelerdeki malzeme: giriş, çıkış, transfer, sayım, kritik stok ve stok değeri.",
+  },
+  {
     key: "bank",
     href: "/company/bank-accounts",
     label: "Banka hesapları",
@@ -289,6 +296,12 @@ export const COMPANY_SECTIONS: readonly NavSection[] = [
     label: "Makineler",
     description: "İş makineleri ve kümülatif nakit akışı.",
     tabs: [{ key: "machines", label: "Makineler" }],
+  },
+  {
+    id: "stock",
+    label: "Stok",
+    description: "Depo ve şantiyelerdeki malzemeler.",
+    tabs: [{ key: "stock", label: "Stok" }],
   },
   {
     id: "bank",
