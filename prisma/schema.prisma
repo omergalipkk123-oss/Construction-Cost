@@ -87,6 +87,7 @@ model User {
   progressUpdates  ProgressUpdate[]      @relation("ProgressUpdateCreatedBy")
   bankAccounts     BankAccount[]         @relation("BankAccountCreatedBy")
   bankTransactions BankTransaction[]     @relation("BankTransactionCreatedBy")
+  stockMovements   StockMovement[]       @relation("StockMovementCreatedBy")
 }
 
 /// Oturum. `id`, tarayıcıdaki çerez değerinin SHA-256 özetidir; düz token saklanmaz.
@@ -173,6 +174,8 @@ model Project {
   progressStages        ProgressStage[]
   progressUpdates       ProgressUpdate[]
   bankTransactions      BankTransaction[]
+  stockLocations        StockLocation[]
+  stockMovements        StockMovement[]
 
   @@index([status])
 }
@@ -1785,5 +1788,83 @@ model BankTransaction {
   createdBy User        @relation("BankTransactionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
 
   @@index([accountId, date])
+  @@index([transferGroupId])
+}
+
+// ---------------------------------------------------------------------------
+// Stok (şirket geneli): malzeme kartı, depo / şantiye yerleri ve hareketler
+// ---------------------------------------------------------------------------
+
+/// Stokta tutulan malzeme (çimento, demir, boya …).
+model StockItem {
+  id          String   @id @default(cuid())
+  code        String?  @unique
+  name        String
+  category    String?
+  unit        String
+  /// Toplam miktar bunun altına düşünce "kritik stok" uyarısı
+  minQuantity Decimal? @db.Decimal(18, 3)
+  notes       String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  movements StockMovement[]
+
+  @@index([name])
+}
+
+/// Malzemenin durduğu yer: ana depo veya bir şantiye.
+model StockLocation {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  /// Şantiye ise bağlı proje
+  projectId String?
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  project   Project?        @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  movements StockMovement[]
+}
+
+enum StockMovementType {
+  /// Stoka giriş (satın alma, iade)
+  IN
+  /// Stoktan çıkış (kullanım, fire)
+  OUT
+  /// Yerler arası aktarma (iki hareket, aynı transferGroupId)
+  TRANSFER
+  /// Sayım farkı
+  COUNT
+}
+
+/// Stok hareketi. Miktar işaretlidir: o yerde giriş artı, çıkış eksi.
+model StockMovement {
+  id              String            @id @default(cuid())
+  itemId          String
+  locationId      String
+  date            DateTime          @db.Date
+  type            StockMovementType
+  quantity        Decimal           @db.Decimal(18, 3)
+  /// Girişte birim fiyat (TL, KDV hariç); stok değeri ortalama maliyetle bulunur
+  unitPrice       Decimal?          @db.Decimal(18, 4)
+  /// Tedarikçi (giriş) veya teslim alan (çıkış)
+  counterparty    String?
+  /// Çıkışta malzemenin kullanıldığı proje
+  projectId       String?
+  description     String?
+  transferGroupId String?
+  createdById     String
+  createdAt       DateTime          @default(now())
+  deletedAt       DateTime?
+
+  item      StockItem     @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  location  StockLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  project   Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  createdBy User          @relation("StockMovementCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([itemId, date])
+  @@index([locationId])
   @@index([transferGroupId])
 }

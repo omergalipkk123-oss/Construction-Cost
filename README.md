@@ -404,6 +404,18 @@ program yine tarayıcıdan kullanılır.
   beklenen yüzde, geciken / geride aşamalar. Genel yüzde proje panelinde ve portföy kartlarında görünür.
 - Yetki: güncelleme yönetici, teknik ofis, şantiye şefi; görüntüleme projeye erişimi olan herkes.
 
+### Stok
+
+- Şirket geneli **Stok**: malzeme kartı (ad, birim, grup, kod, kritik stok) ve yerler (başta “Ana depo”; şantiyeler bir
+  projeye bağlanabilir). Hareketler: giriş (isteğe bağlı birim fiyat, tedarikçi), çıkış (kullanıldığı proje; boşsa yerin projesi),
+  yerler arası transfer (iki taraf birlikte), sayım (sayılan − kayıttaki fark tek kayıt).
+- Çıkış ve transferde o yerde (hem o tarihte hem bugün) yeterli stok aranır; stoğu eksiye düşürecek hareket silinemez.
+- Stok değeri = miktar × fiyatlı girişlerin ağırlıklı ortalaması (KDV hariç). Kritik stok altı “Azaldı”, sıfır “Bitti”.
+- Malzeme sayfasında yer bazında miktar, projelere göre kullanım ve yürüyen miktarla hareket listesi.
+- Stok hareketleri harcama kaydı oluşturmaz; malzemenin faturası harcama olarak ayrıca girilir.
+- Yetki: görüntüleme yönetici, teknik ofis, şantiye şefi, muhasebe, satın alma, dış muhasebeci; giriş yönetici, teknik ofis,
+  şantiye şefi, satın alma.
+
 ### Banka hesapları
 
 - Şirket geneli **Banka hesapları**: hesap (ad, banka, şube, IBAN, para birimi, açılış bakiyesi ve tarihi). Bakiye = açılış +
