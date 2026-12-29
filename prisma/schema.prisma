@@ -88,6 +88,7 @@ model User {
   bankAccounts     BankAccount[]         @relation("BankAccountCreatedBy")
   bankTransactions BankTransaction[]     @relation("BankTransactionCreatedBy")
   stockMovements   StockMovement[]       @relation("StockMovementCreatedBy")
+  cashAssetTrades  CashAssetTrade[]      @relation("CashAssetTradeCreatedBy")
 }
 
 /// Oturum. `id`, tarayıcıdaki çerez değerinin SHA-256 özetidir; düz token saklanmaz.
@@ -1867,4 +1868,62 @@ model StockMovement {
   @@index([itemId, date])
   @@index([locationId])
   @@index([transferGroupId])
+}
+
+// ---------------------------------------------------------------------------
+// Kasa: döviz ve altın (şirket geneli)
+// ---------------------------------------------------------------------------
+
+enum CashAssetKind {
+  CURRENCY
+  GOLD
+  OTHER
+}
+
+/// Kasada tutulan varlık türü (dolar, euro, gram altın, çeyrek altın …) ve güncel TL fiyatı.
+model CashAsset {
+  id           String        @id @default(cuid())
+  name         String        @unique
+  kind         CashAssetKind @default(OTHER)
+  /// Miktar birimi (USD, gram, adet …)
+  unit         String
+  /// Döviz ise TCMB kuruyla güncellenir
+  currency     Currency?
+  /// Birim başına güncel TL fiyatı (döviz alış / altın alış)
+  currentPrice Decimal?      @db.Decimal(18, 4)
+  priceDate    DateTime?
+  priceSource  String?
+  active       Boolean       @default(true)
+  sortOrder    Int           @default(0)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  trades CashAssetTrade[]
+}
+
+enum CashAssetTradeType {
+  BUY
+  SELL
+}
+
+/// Döviz / altın alış veya satışı: miktar ve birim başına TL fiyatı.
+model CashAssetTrade {
+  id          String             @id @default(cuid())
+  assetId     String
+  date        DateTime           @db.Date
+  type        CashAssetTradeType
+  quantity    Decimal            @db.Decimal(18, 4)
+  /// Birim başına TL (alışta ödenen, satışta alınan)
+  unitPrice   Decimal            @db.Decimal(18, 4)
+  /// Nerede duruyor (ör. ofis kasası)
+  place       String?
+  description String?
+  createdById String
+  createdAt   DateTime           @default(now())
+  deletedAt   DateTime?
+
+  asset     CashAsset @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  createdBy User      @relation("CashAssetTradeCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([assetId, date])
 }

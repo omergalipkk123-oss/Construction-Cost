@@ -157,6 +157,13 @@ export const COMPANY_MODULES: readonly (ModuleDef & { href: string })[] = [
     description: "Şirketin banka hesapları ve kasası: ayrı ayrı güncel bakiye, giriş / çıkış, virman, bakiye eşitleme.",
   },
   {
+    key: "cash-assets",
+    href: "/company/cash-assets",
+    label: "Döviz ve altın",
+    capability: "bank.view",
+    description: "Kasadaki döviz ve altın: güncel kurla TL değeri, alış fiyatına göre kâr / zarar.",
+  },
+  {
     key: "estimate",
     href: "/company/estimate",
     label: "Maliyet tahmini",
@@ -305,9 +312,12 @@ export const COMPANY_SECTIONS: readonly NavSection[] = [
   },
   {
     id: "bank",
-    label: "Banka hesapları",
-    description: "Hesap hesap güncel bakiyeler.",
-    tabs: [{ key: "bank", label: "Banka hesapları" }],
+    label: "Kasa ve banka",
+    description: "Banka hesaplarının bakiyeleri; kasadaki döviz ve altın.",
+    tabs: [
+      { key: "bank", label: "Banka hesapları" },
+      { key: "cash-assets", label: "Döviz ve altın" },
+    ],
   },
   {
     id: "estimate",

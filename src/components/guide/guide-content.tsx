@@ -688,7 +688,15 @@ export function GuideContent({ print = false }: { print?: boolean }) {
             kayıtlar yalnız banka bakiyesini değiştirir; proje harcaması ve tahsilat kendi ekranlarından girilir.
           </Tip>
         </GuideStep>
-        <GuideStep n="7" title="Maliyet tahmini (tabla alanından)">
+        <GuideStep n="7" title="Döviz ve altın (kasa)">
+          <p>
+            <Nav>Kasa ve banka</Nav> → <Nav>Döviz ve altın</Nav> sekmesinde ilk seferde <Nav>Dolar, euro ve altın türlerini ekle</Nav> düğmesine basın. Kasadaki her döviz / altını{" "}
+            <Nav>Alış ekle</Nav> ile aldığınız tarih ve fiyatla girin. Dövizin güncel değeri TCMB kurundan gelir (<Nav>Döviz kurlarını güncelle</Nav>); altında <Nav>Fiyat gir</Nav> ile
+            kuyumcunun bugünkü alış fiyatını yazın. Program her birinin TL değerini, aldığınız fiyata göre kâr / zararını ve alış alış kâr / zararını gösterir.
+          </p>
+          <Tip>Bozdurduğunuzda <Nav>Satış / bozdurma</Nav> girin; satış en eski alıştan düşülür ve o satışın kâr / zararı ayrıca görünür.</Tip>
+        </GuideStep>
+        <GuideStep n="8" title="Maliyet tahmini (tabla alanından)">
           <p>
             <Nav>Maliyet tahmini</Nav> sayfasında tabla alanını, zemin dahil kat adedini ve bodrum sayısını yazın; inşaat alanı = tabla × kat (+ bodrum). m² maliyetini elle girin ya da
             tamamlanmış bir projenizin gerçek maliyetinden seçin (aylık artış oranıyla bugüne güncellenir). Sonuç: tahmini toplam maliyet, kalem kalem dağılım, tahmini net satılabilir alan ve
