@@ -139,7 +139,9 @@ export async function saveStockItem(itemId: string | null, data: StockItemData) 
 export async function deleteStockItem(itemId: string) {
   const { user } = await requireGlobalCapability("stock.manage");
   await db.$transaction(async (tx) => {
-    if (await tx.stockMovement.count({ where: { itemId } })) throw new ActionError("Malzemenin hareketi var; silmek yerine “Kullanımda değil” yapın.");
+    // Silinmiş (iptal) hareketler engel değildir; kalıntıları malzemeyle birlikte kaldırılır.
+    if (await tx.stockMovement.count({ where: { itemId, deletedAt: null } })) throw new ActionError("Malzemenin hareketi var; önce hareketleri silin veya “Kullanımda değil” yapın.");
+    await tx.stockMovement.deleteMany({ where: { itemId } });
     const it = await tx.stockItem.delete({ where: { id: itemId } });
     await writeAudit(tx, { userId: user.id, action: "delete", entity: "StockItem", entityId: itemId, changes: { name: it.name } });
   });
