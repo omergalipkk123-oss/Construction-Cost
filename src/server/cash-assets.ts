@@ -113,11 +113,18 @@ export async function saveCashAsset(assetId: string | null, input: AssetInput) {
 
 export async function deleteCashAsset(assetId: string) {
   const { user } = await requireGlobalCapability("bank.manage");
-  const count = await db.cashAssetTrade.count({ where: { assetId } });
-  if (count) throw new ActionError("Hareketi olan varlık silinemez; düzenleyip “kullanımda değil” yapın.");
+  // Varlık, alış / satış kayıtlarıyla birlikte silinir (kayıtların özeti denetim kaydında kalır).
   await db.$transaction(async (tx) => {
+    const trades = await tx.cashAssetTrade.findMany({ where: { assetId, ...live }, orderBy: { date: "asc" } });
+    await tx.cashAssetTrade.deleteMany({ where: { assetId } });
     const a = await tx.cashAsset.delete({ where: { id: assetId } });
-    await writeAudit(tx, { userId: user.id, action: "delete", entity: "CashAsset", entityId: assetId, changes: { name: a.name } });
+    await writeAudit(tx, {
+      userId: user.id,
+      action: "delete",
+      entity: "CashAsset",
+      entityId: assetId,
+      changes: { name: a.name, trades: trades.map((t) => ({ date: t.date.toISOString().slice(0, 10), type: t.type, quantity: t.quantity.toString(), unitPrice: t.unitPrice.toString() })) },
+    });
   });
 }
 

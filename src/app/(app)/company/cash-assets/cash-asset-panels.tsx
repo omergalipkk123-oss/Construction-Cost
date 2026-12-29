@@ -53,7 +53,7 @@ export function RefreshRatesButton() {
 type AssetForm = { name: string; kind: "CURRENCY" | "GOLD" | "OTHER"; unit: string; currency: string; active: boolean; sortOrder: string };
 const EMPTY: AssetForm = { name: "", kind: "GOLD", unit: "gram", currency: "", active: true, sortOrder: "" };
 
-export function AssetDialog({ asset }: { asset?: { id: string } & AssetForm }) {
+export function AssetDialog({ asset, tradeCount = 0 }: { asset?: { id: string } & AssetForm; tradeCount?: number }) {
   const [open, setOpen] = useState(false);
   const [f, setF] = useState<AssetForm>(asset ?? EMPTY);
   const { run, error, fieldErrors, pending, reset } = useAction();
@@ -123,7 +123,7 @@ export function AssetDialog({ asset }: { asset?: { id: string } & AssetForm }) {
             )}
           </div>
           <DialogFooter>
-            {asset && <DeleteAssetButton assetId={asset.id} onDone={() => setOpen(false)} />}
+            {asset && <DeleteAssetButton assetId={asset.id} name={asset.name} tradeCount={tradeCount} onDone={() => setOpen(false)} />}
             <Button variant="outline" onClick={() => setOpen(false)}>
               Vazgeç
             </Button>
@@ -137,16 +137,33 @@ export function AssetDialog({ asset }: { asset?: { id: string } & AssetForm }) {
   );
 }
 
-function DeleteAssetButton({ assetId, onDone }: { assetId: string; onDone: () => void }) {
+function deleteQuestion(name: string, tradeCount: number) {
+  return tradeCount ? `“${name}” ve ${tradeCount} alış / satış kaydı silinsin mi? Bu geri alınamaz.` : `“${name}” silinsin mi?`;
+}
+
+function DeleteAssetButton({ assetId, name, tradeCount, onDone }: { assetId: string; name: string; tradeCount: number; onDone: () => void }) {
   const { run, error, pending } = useAction();
   return (
     <span className="mr-auto inline-flex flex-col gap-1">
-      <Button variant="ghost" className="text-destructive" disabled={pending} onClick={() => confirm("Varlık türü silinsin mi?") && run(() => deleteCashAssetAction(assetId), onDone)}>
+      <Button variant="ghost" className="text-destructive" disabled={pending} onClick={() => confirm(deleteQuestion(name, tradeCount)) && run(() => deleteCashAssetAction(assetId), onDone)}>
         <Trash2Icon />
         Sil
       </Button>
       <FormError message={error} />
     </span>
+  );
+}
+
+/** Satırdaki çöp kutusu: varlık türünü (varsa kayıtlarıyla) siler. */
+export function DeleteAssetIconButton({ assetId, name, tradeCount }: { assetId: string; name: string; tradeCount: number }) {
+  const { run, error, pending } = useAction();
+  return (
+    <>
+      <Button size="icon-sm" variant="ghost" className="text-destructive" aria-label={`${name} sil`} disabled={pending} onClick={() => confirm(deleteQuestion(name, tradeCount)) && run(() => deleteCashAssetAction(assetId))}>
+        <Trash2Icon />
+      </Button>
+      <FormError message={error} />
+    </>
   );
 }
 

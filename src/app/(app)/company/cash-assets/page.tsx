@@ -7,7 +7,7 @@ import { dateToDateInput, Decimal, formatDateOnly, formatMoney, formatNumber } f
 import { cn } from "@/lib/utils";
 import { ActionError } from "@/server/access";
 import { listCashAssets } from "@/server/cash-assets";
-import { AssetDialog, DeleteTradeButton, PriceDialog, RefreshRatesButton, SuggestedAssetsButton, TradeDialog, type AssetOption } from "./cash-asset-panels";
+import { AssetDialog, DeleteAssetIconButton, DeleteTradeButton, PriceDialog, RefreshRatesButton, SuggestedAssetsButton, TradeDialog, type AssetOption } from "./cash-asset-panels";
 
 export const metadata: Metadata = { title: "Döviz ve altın" };
 
@@ -151,7 +151,9 @@ export default async function CashAssetsPage() {
                               {a.active && has && <TradeDialog type="SELL" assets={options} assetId={a.id} today={today} />}
                               <AssetDialog
                                 asset={{ id: a.id, name: a.name, kind: a.kind, unit: a.unit, currency: a.currency ?? "", active: a.active, sortOrder: String(a.sortOrder) }}
+                                tradeCount={a.trades.length}
                               />
+                              <DeleteAssetIconButton assetId={a.id} name={a.name} tradeCount={a.trades.length} />
                             </span>
                           </td>
                         )}

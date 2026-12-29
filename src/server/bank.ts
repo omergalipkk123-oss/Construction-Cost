@@ -130,8 +130,10 @@ export async function saveBankAccount(accountId: string | null, data: BankAccoun
 export async function deleteBankAccount(accountId: string) {
   const { user } = await requireGlobalCapability("bank.manage");
   await db.$transaction(async (tx) => {
-    const count = await tx.bankTransaction.count({ where: { accountId } });
-    if (count > 0) throw new ActionError("Hesapta hareket var; silmek yerine “Pasif” yapın.");
+    // Silinmiş (iptal) hareketler engel değildir; kalıntıları hesapla birlikte kaldırılır.
+    const count = await tx.bankTransaction.count({ where: { accountId, deletedAt: null } });
+    if (count > 0) throw new ActionError("Hesapta hareket var; önce hareketleri silin veya “Pasif” yapın.");
+    await tx.bankTransaction.deleteMany({ where: { accountId } });
     const a = await tx.bankAccount.delete({ where: { id: accountId } });
     await writeAudit(tx, { userId: user.id, action: "delete", entity: "BankAccount", entityId: accountId, changes: { name: a.name } });
   });
