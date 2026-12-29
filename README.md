@@ -425,6 +425,15 @@ program yine tarayıcıdan kullanılır.
 - Bu kayıtlar proje harcamalarından ve nakit akışından bağımsızdır (banka bakiyesi takibi).
 - Yetki: görüntüleme yönetici, muhasebe, dış muhasebeci; giriş yönetici, muhasebe.
 
+### Döviz ve altın (kasa)
+
+- **Kasa ve banka → Döviz ve altın**: varlık türleri (önerilenler: USD, EUR, GBP, gram / çeyrek / yarım / tam / cumhuriyet altın,
+  22 ayar bilezik; ayrıca elle eklenebilir).
+- Alış ve satış hareketleri miktar × birim TL fiyatla girilir. Satış en eski alıştan düşer (FIFO); eldekinden fazla satış engellenir.
+- Güncel fiyat: döviz için en son kur (TCMB'den “Döviz kurlarını güncelle”; elle girilen fiyat daha yeniyse o), altın için elle girilen alış fiyatı.
+- Gösterilenler: güncel TL değeri, alış maliyeti, kâr / zarar (TL ve %), her alışın kendi kâr / zararı, satışlarda gerçekleşen kâr / zarar.
+- Yetki: banka hesaplarıyla aynı (`bank.view`, `bank.manage`).
+
 ### Maliyet tahmini
 
 - Şirket geneli **Maliyet tahmini**: tabla alanı × zemin üstü kat + bodrum alanı × bodrum kat = inşaat alanı; × m² maliyeti
