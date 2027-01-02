@@ -2,10 +2,28 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { CashAssetKind, CashAssetTradeType, Currency } from "@/generated/prisma/enums";
-import { optionalInt, optionalText, requiredDate, requiredDecimal, requiredText } from "@/lib/validation/fields";
+import {
+  CashAssetKind,
+  CashAssetTradeType,
+  Currency,
+} from "@/generated/prisma/enums";
+import {
+  optionalInt,
+  optionalText,
+  requiredDate,
+  requiredDecimal,
+  requiredText,
+} from "@/lib/validation/fields";
 import { toActionResult } from "@/server/action-error";
-import { addCashAssetTrade, addSuggestedCashAssets, deleteCashAsset, deleteCashAssetTrade, refreshCurrencyRates, saveCashAsset, setCashAssetPrice } from "@/server/cash-assets";
+import {
+  addCashAssetTrade,
+  addSuggestedCashAssets,
+  deleteCashAsset,
+  deleteCashAssetTrade,
+  refreshCurrencyRates,
+  saveCashAsset,
+  setCashAssetPrice,
+} from "@/server/cash-assets";
 
 const id = z.string().min(1).max(100);
 const refresh = () => revalidatePath("/company/cash-assets", "layout");
@@ -21,7 +39,10 @@ export async function addSuggestedCashAssetsAction() {
   }
 }
 
-export async function saveCashAssetAction(assetId: string | null, input: unknown) {
+export async function saveCashAssetAction(
+  assetId: string | null,
+  input: unknown,
+) {
   try {
     const data = z
       .object({
@@ -32,11 +53,15 @@ export async function saveCashAssetAction(assetId: string | null, input: unknown
           .string()
           .optional()
           .transform((v) => (v ? z.enum(Currency).parse(v) : null)),
+        marketCode: optionalText(40),
         active: z.boolean(),
         sortOrder: optionalInt("Sıra", 0, 100_000),
       })
       .parse(input);
-    const savedId = await saveCashAsset(assetId ? id.parse(assetId) : null, data);
+    const savedId = await saveCashAsset(
+      assetId ? id.parse(assetId) : null,
+      data,
+    );
     refresh();
     return { ok: true as const, id: savedId };
   } catch (error) {
@@ -56,7 +81,11 @@ export async function deleteCashAssetAction(assetId: string) {
 
 export async function setCashAssetPriceAction(assetId: string, input: unknown) {
   try {
-    const { price } = z.object({ price: requiredDecimal("Güncel fiyat", { positive: true, max: MAX }) }).parse(input);
+    const { price } = z
+      .object({
+        price: requiredDecimal("Güncel fiyat", { positive: true, max: MAX }),
+      })
+      .parse(input);
     await setCashAssetPrice(id.parse(assetId), price);
     refresh();
     return { ok: true as const };
@@ -67,9 +96,9 @@ export async function setCashAssetPriceAction(assetId: string, input: unknown) {
 
 export async function refreshCurrencyRatesAction() {
   try {
-    const result = await refreshCurrencyRates();
+    const message = await refreshCurrencyRates();
     refresh();
-    return { ok: true as const, date: result.date.toISOString().slice(0, 10), count: result.count };
+    return { ok: true as const, message };
   } catch (error) {
     return toActionResult(error);
   }

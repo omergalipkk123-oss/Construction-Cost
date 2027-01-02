@@ -19,30 +19,35 @@ export const PROJECT_MODULES: readonly ModuleDef[] = [
   {
     key: "progress",
     label: "Şantiye ilerlemesi",
-    description: "İş aşamalarının tamamlanma yüzdeleri, binanın genel ilerlemesi ve plana göre durum.",
+    description:
+      "İş aşamalarının tamamlanma yüzdeleri, binanın genel ilerlemesi ve plana göre durum.",
   },
   {
     key: "expenses",
     label: "Harcamalar",
-    description: "Harcama girişi (mobil, tablo modu, Excel), onay ve ödeme durumu.",
+    description:
+      "Harcama girişi (mobil, tablo modu, Excel), onay ve ödeme durumu.",
   },
   {
     key: "contracts",
     label: "Taşeron & hakediş",
     capability: "contract.view",
-    description: "Taşeron sözleşmeleri, birim fiyatlar, hakedişler ve kesintiler.",
+    description:
+      "Taşeron sözleşmeleri, birim fiyatlar, hakedişler ve kesintiler.",
   },
   {
     key: "budget",
     label: "Bütçe",
     capability: "budget.view",
-    description: "Kalem kalem miktar × birim fiyat, toplam maliyet ve m² maliyetleri.",
+    description:
+      "Kalem kalem miktar × birim fiyat, toplam maliyet ve m² maliyetleri.",
   },
   {
     key: "control",
     label: "Bütçe kontrolü",
     capability: "budget.view",
-    description: "Baz bütçe, gerçekleşen, ilerleme, tahmini tamamlanma maliyeti (EAC), sapma, bağlantı kapsaması ve kazancı.",
+    description:
+      "Baz bütçe, gerçekleşen, ilerleme, tahmini tamamlanma maliyeti (EAC), sapma, bağlantı kapsaması ve kazancı.",
   },
   {
     key: "cost-tree",
@@ -58,18 +63,21 @@ export const PROJECT_MODULES: readonly ModuleDef[] = [
   {
     key: "units",
     label: "Bağımsız bölümler",
-    description: "Kat kat bölümler, alanlar, sahiplik (müteahhit / arsa sahibi) ve alan kontrolleri.",
+    description:
+      "Kat kat bölümler, alanlar, sahiplik (müteahhit / arsa sahibi) ve alan kontrolleri.",
   },
   {
     key: "land",
     label: "Arsa & sözleşme",
-    description: "Arsa modeli, arsa sahipleri, pay oranları ve kira yardımları.",
+    description:
+      "Arsa modeli, arsa sahipleri, pay oranları ve kira yardımları.",
   },
   {
     key: "quantities",
     label: "Metraj",
     capability: "budget.view",
-    description: "Parametrik katsayılar, formül değişkenleri ve gerçekleşen katsayılar.",
+    description:
+      "Parametrik katsayılar, formül değişkenleri ve gerçekleşen katsayılar.",
   },
   {
     key: "pricing",
@@ -82,7 +90,8 @@ export const PROJECT_MODULES: readonly ModuleDef[] = [
     key: "sales",
     label: "Satışlar",
     capability: "sales.view",
-    description: "Bölüm durumu, müşteriler, rezervasyon, satış sözleşmesi, ödeme planı, teslim.",
+    description:
+      "Bölüm durumu, müşteriler, rezervasyon, satış sözleşmesi, ödeme planı, teslim.",
   },
   {
     key: "collections",
@@ -94,7 +103,8 @@ export const PROJECT_MODULES: readonly ModuleDef[] = [
     key: "cash-flow",
     label: "Nakit akışı",
     capability: "cashflow.view",
-    description: "Aylık harcama, hakediş, bağlantı ödemeleri, tahsilat ve satış varsayımı; iş programı, finansman maliyeti.",
+    description:
+      "Aylık harcama, hakediş, bağlantı ödemeleri, tahsilat ve satış varsayımı; iş programı, finansman maliyeti.",
   },
   {
     key: "scenarios",
@@ -106,13 +116,24 @@ export const PROJECT_MODULES: readonly ModuleDef[] = [
     key: "reports",
     label: "Raporlar",
     capability: "expense.viewAll",
-    description: "Ay, maliyet kalemi, tedarikçi ve blok bazında harcama raporları.",
+    description:
+      "Ay, maliyet kalemi, tedarikçi ve blok bazında harcama raporları.",
   },
 ];
 
 export const COMPANY_MODULES: readonly (ModuleDef & { href: string })[] = [
-  { key: "portfolio", href: "/portfolio", label: "Portföy", description: "Tüm projelerin özeti." },
-  { key: "projects", href: "/projects", label: "Projeler", description: "Tüm projelerin listesi." },
+  {
+    key: "portfolio",
+    href: "/portfolio",
+    label: "Portföy",
+    description: "Tüm projelerin özeti.",
+  },
+  {
+    key: "projects",
+    href: "/projects",
+    label: "Projeler",
+    description: "Tüm projelerin listesi.",
+  },
   {
     key: "connections",
     href: "/company/connections",
@@ -126,7 +147,8 @@ export const COMPANY_MODULES: readonly (ModuleDef & { href: string })[] = [
     href: "/company/transfers",
     label: "Malzeme transferi",
     capability: "transfer.create",
-    description: "Bir şantiyede artan malzemenin başka projeye gönderilmesi; maliyeti de aktarılır.",
+    description:
+      "Bir şantiyede artan malzemenin başka projeye gönderilmesi; maliyeti de aktarılır.",
   },
   {
     key: "suppliers",
@@ -140,35 +162,56 @@ export const COMPANY_MODULES: readonly (ModuleDef & { href: string })[] = [
     href: "/company/machines",
     label: "Makineler",
     capability: "machine.view",
-    description: "İş makinelerinin nakit hareketleri, projelerde çalışması (puantaj) ve kümülatif nakit akışı.",
+    description:
+      "İş makinelerinin nakit hareketleri, projelerde çalışması (puantaj) ve kümülatif nakit akışı.",
+  },
+  {
+    key: "personnel",
+    href: "/company/personnel",
+    label: "Personel ve puantaj",
+    capability: "personnel.view",
+    description:
+      "Çalışanlar, günlük puantaj (tam / yarım gün, mesai), hakediş, avans ve maaş ödemeleri, kalan borç.",
   },
   {
     key: "stock",
     href: "/company/stock",
     label: "Stok",
     capability: "stock.view",
-    description: "Depo ve şantiyelerdeki malzeme: giriş, çıkış, transfer, sayım, kritik stok ve stok değeri.",
+    description:
+      "Depo ve şantiyelerdeki malzeme: giriş, çıkış, transfer, sayım, kritik stok ve stok değeri.",
   },
   {
     key: "bank",
     href: "/company/bank-accounts",
     label: "Banka hesapları",
     capability: "bank.view",
-    description: "Şirketin banka hesapları ve kasası: ayrı ayrı güncel bakiye, giriş / çıkış, virman, bakiye eşitleme.",
+    description:
+      "Şirketin banka hesapları ve kasası: ayrı ayrı güncel bakiye, giriş / çıkış, virman, bakiye eşitleme.",
   },
   {
     key: "cash-assets",
     href: "/company/cash-assets",
     label: "Döviz ve altın",
     capability: "bank.view",
-    description: "Kasadaki döviz ve altın: güncel kurla TL değeri, alış fiyatına göre kâr / zarar.",
+    description:
+      "Kasadaki döviz ve altın: güncel kurla TL değeri, alış fiyatına göre kâr / zarar.",
+  },
+  {
+    key: "cheques",
+    href: "/company/cheques",
+    label: "Çek / senet",
+    capability: "cheque.view",
+    description:
+      "Alınan ve verilen çek / senetler: vade, durum (tahsil, ciro, ödeme, karşılıksız), vade takvimi.",
   },
   {
     key: "estimate",
     href: "/company/estimate",
     label: "Maliyet tahmini",
     capability: "estimate.use",
-    description: "Tabla alanı ve kat sayısından inşaat alanı ve tahmini maliyet; kalem dağılımı.",
+    description:
+      "Tabla alanı ve kat sayısından inşaat alanı ve tahmini maliyet; kalem dağılımı.",
   },
   {
     key: "payables",
@@ -182,37 +225,47 @@ export const COMPANY_MODULES: readonly (ModuleDef & { href: string })[] = [
     href: "/company/shared-invoice",
     label: "Ortak fatura",
     capability: "expense.manage",
-    description: "Birden fazla projeyi ilgilendiren faturayı projelere bölerek girme.",
+    description:
+      "Birden fazla projeyi ilgilendiren faturayı projelere bölerek girme.",
   },
   {
     key: "accountant",
     href: "/company/accountant",
     label: "Muhasebeci paketi",
     capability: "accountant.export",
-    description: "Dönemlik fatura listesi, tedarikçi özetleri ve belge görselleri (ZIP).",
+    description:
+      "Dönemlik fatura listesi, tedarikçi özetleri ve belge görselleri (ZIP).",
   },
   {
     key: "library",
     href: "/company/library",
     label: "Kütüphane",
     capability: "library.view",
-    description: "Malzeme, işçilik ve makine kütüphanesi; fiyat geçmişi, bağlantı fiyatları, reçeteler.",
+    description:
+      "Malzeme, işçilik ve makine kütüphanesi; fiyat geçmişi, bağlantı fiyatları, reçeteler.",
   },
   {
     key: "cash",
     href: "/company/cash-flow",
     label: "Konsolide nakit",
     capability: "companyCash.view",
-    description: "Tüm projelerin nakit akışı, atanmamış bağlantı ödemeleri ve genel merkez giderleri.",
+    description:
+      "Tüm projelerin nakit akışı, atanmamış bağlantı ödemeleri ve genel merkez giderleri.",
   },
   {
     key: "reports",
     href: "/company/reports",
     label: "Projeler arası raporlar",
     capability: "cashflow.view",
-    description: "Projeler arası karşılaştırma (m² maliyet, birim fiyatlar, kâr), konsolide harcama ve nakit.",
+    description:
+      "Projeler arası karşılaştırma (m² maliyet, birim fiyatlar, kâr), konsolide harcama ve nakit.",
   },
-  { key: "settings", href: "/settings", label: "Ayarlar", description: "Kullanıcılar ve ayarlar." },
+  {
+    key: "settings",
+    href: "/settings",
+    label: "Ayarlar",
+    description: "Kullanıcılar ve ayarlar.",
+  },
 ];
 
 /**
@@ -220,11 +273,26 @@ export const COMPANY_MODULES: readonly (ModuleDef & { href: string })[] = [
  * sekme olarak çıkar. `advanced` sekmeler basit görünümde gizlenir (adresle yine açılır).
  */
 export type SectionTab = { key: string; label: string; advanced?: boolean };
-export type NavSection = { id: string; label: string; description: string; tabs: readonly SectionTab[] };
+export type NavSection = {
+  id: string;
+  label: string;
+  description: string;
+  tabs: readonly SectionTab[];
+};
 
 export const PROJECT_SECTIONS: readonly NavSection[] = [
-  { id: "panel", label: "Proje paneli", description: "Projenin özeti ve sıradaki işler.", tabs: [{ key: "", label: "Proje paneli" }] },
-  { id: "progress", label: "Şantiye ilerlemesi", description: "İnşaatın aşama aşama yüzde kaçının bittiği.", tabs: [{ key: "progress", label: "Şantiye ilerlemesi" }] },
+  {
+    id: "panel",
+    label: "Proje paneli",
+    description: "Projenin özeti ve sıradaki işler.",
+    tabs: [{ key: "", label: "Proje paneli" }],
+  },
+  {
+    id: "progress",
+    label: "Şantiye ilerlemesi",
+    description: "İnşaatın aşama aşama yüzde kaçının bittiği.",
+    tabs: [{ key: "progress", label: "Şantiye ilerlemesi" }],
+  },
   {
     id: "expenses",
     label: "Harcamalar",
@@ -305,6 +373,12 @@ export const COMPANY_SECTIONS: readonly NavSection[] = [
     tabs: [{ key: "machines", label: "Makineler" }],
   },
   {
+    id: "personnel",
+    label: "Personel",
+    description: "Çalışanlar, puantaj ve ödemeler.",
+    tabs: [{ key: "personnel", label: "Personel ve puantaj" }],
+  },
+  {
     id: "stock",
     label: "Stok",
     description: "Depo ve şantiyelerdeki malzemeler.",
@@ -313,10 +387,12 @@ export const COMPANY_SECTIONS: readonly NavSection[] = [
   {
     id: "bank",
     label: "Kasa ve banka",
-    description: "Banka hesaplarının bakiyeleri; kasadaki döviz ve altın.",
+    description:
+      "Banka hesaplarının bakiyeleri, kasadaki döviz ve altın, çek / senetler.",
     tabs: [
       { key: "bank", label: "Banka hesapları" },
       { key: "cash-assets", label: "Döviz ve altın" },
+      { key: "cheques", label: "Çek / senet" },
     ],
   },
   {
@@ -344,7 +420,12 @@ export const COMPANY_SECTIONS: readonly NavSection[] = [
       { key: "cash", label: "Konsolide nakit" },
     ],
   },
-  { id: "settings", label: "Ayarlar", description: "Kullanıcılar ve ayarlar.", tabs: [{ key: "settings", label: "Ayarlar" }] },
+  {
+    id: "settings",
+    label: "Ayarlar",
+    description: "Kullanıcılar ve ayarlar.",
+    tabs: [{ key: "settings", label: "Ayarlar" }],
+  },
 ];
 
 /** Bölümün kullanıcıya görünen sekmeleri (yetki ve görünüm kipine göre; açık olan sekme her zaman kalır). */
@@ -354,11 +435,15 @@ export function visibleTabs<T extends SectionTab>(
   advanced: boolean,
   activeKey?: string | null,
 ): T[] {
-  return section.tabs.filter((t) => canSee(t.key) && (advanced || !t.advanced || t.key === activeKey));
+  return section.tabs.filter(
+    (t) => canSee(t.key) && (advanced || !t.advanced || t.key === activeKey),
+  );
 }
 
 /** Proje adresindeki ilk bölüm ("" = panel). */
-export function projectSegment(pathname: string): { projectId: string; key: string } | null {
+export function projectSegment(
+  pathname: string,
+): { projectId: string; key: string } | null {
   const m = pathname.match(/^\/projects\/([^/]+)(?:\/([^/]+))?/);
   if (!m || m[1] === "new") return null;
   return { projectId: m[1], key: m[2] ?? "" };
@@ -367,7 +452,9 @@ export function projectSegment(pathname: string): { projectId: string; key: stri
 /** Şirket geneli adresine karşılık gelen modül anahtarı. */
 export function companyKey(pathname: string): string | null {
   if (pathname === "/projects") return "projects";
-  const mod = COMPANY_MODULES.filter((m) => m.href !== "/projects").find((m) => pathname === m.href || pathname.startsWith(m.href + "/"));
+  const mod = COMPANY_MODULES.filter((m) => m.href !== "/projects").find(
+    (m) => pathname === m.href || pathname.startsWith(m.href + "/"),
+  );
   return mod?.key ?? null;
 }
 

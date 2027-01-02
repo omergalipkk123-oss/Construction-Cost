@@ -89,6 +89,9 @@ model User {
   bankTransactions BankTransaction[]     @relation("BankTransactionCreatedBy")
   stockMovements   StockMovement[]       @relation("StockMovementCreatedBy")
   cashAssetTrades  CashAssetTrade[]      @relation("CashAssetTradeCreatedBy")
+  attendances      Attendance[]          @relation("AttendanceCreatedBy")
+  employeePayments EmployeePayment[]     @relation("EmployeePaymentCreatedBy")
+  cheques          Cheque[]              @relation("ChequeCreatedBy")
 }
 
 /// Oturum. `id`, tarayıcıdaki çerez değerinin SHA-256 özetidir; düz token saklanmaz.
@@ -176,6 +179,10 @@ model Project {
   progressUpdates       ProgressUpdate[]
   bankTransactions      BankTransaction[]
   stockLocations        StockLocation[]
+  employees             Employee[]
+  attendances           Attendance[]
+  employeePayments      EmployeePayment[]
+  cheques               Cheque[]
   stockMovements        StockMovement[]
 
   @@index([status])
@@ -475,6 +482,8 @@ model Expense {
   transferId        String?
   /// Makine puantajından gelen iç maliyet (MACHINE)
   machineUsageId    String?        @unique
+  /// Personel ödemesinin projeye işçilik maliyeti olarak yazıldığı kayıt
+  employeePaymentId String?        @unique
   /// Takas mahsubu: bu iş, bağlı satış sözleşmesindeki takas bakiyesinden düşülür (kasadan para çıkmaz)
   barterContractId  String?
   /// Kütüphane malzemesi (fatura fiyatı kütüphaneye buradan yansır)
@@ -497,6 +506,7 @@ model Expense {
   progressBilling ProgressBilling?     @relation(fields: [progressBillingId], references: [id], onDelete: Restrict)
   transfer        MaterialTransfer?    @relation(fields: [transferId], references: [id], onDelete: Restrict)
   machineUsage    MachineUsage?        @relation(fields: [machineUsageId], references: [id], onDelete: Restrict)
+  employeePayment EmployeePayment?     @relation(fields: [employeePaymentId], references: [id], onDelete: Restrict)
   resource        Resource?            @relation(fields: [resourceId], references: [id], onDelete: SetNull)
   barterContract  SaleContract?        @relation("ExpenseBarterContract", fields: [barterContractId], references: [id], onDelete: Restrict)
   documents       Document[]
@@ -1787,6 +1797,7 @@ model BankTransaction {
   account   BankAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
   project   Project?    @relation(fields: [projectId], references: [id], onDelete: SetNull)
   createdBy User        @relation("BankTransactionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  cheque    Cheque?
 
   @@index([accountId, date])
   @@index([transferGroupId])
@@ -1889,6 +1900,8 @@ model CashAsset {
   unit         String
   /// Döviz ise TCMB kuruyla güncellenir
   currency     Currency?
+  /// Piyasa fiyat kaynağındaki kod (ör. gram-altin, USD); otomatik fiyat için
+  marketCode   String?
   /// Birim başına güncel TL fiyatı (döviz alış / altın alış)
   currentPrice Decimal?      @db.Decimal(18, 4)
   priceDate    DateTime?
@@ -1926,4 +1939,159 @@ model CashAssetTrade {
   createdBy User      @relation("CashAssetTradeCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
 
   @@index([assetId, date])
+}
+
+// ---------------------------------------------------------------------------
+// Personel ve puantaj (şirket geneli personel, proje bazında puantaj)
+// ---------------------------------------------------------------------------
+
+enum WageType {
+  /// Yevmiye (günlük ücret)
+  DAILY
+  /// Aylık maaş (30 gün üzerinden)
+  MONTHLY
+}
+
+/// Çalışan (işçi, usta, şoför …).
+model Employee {
+  id           String    @id @default(cuid())
+  name         String
+  phone        String?
+  identityNo   String?
+  /// Görevi (ör. kalıpçı, demirci, şoför)
+  trade        String?
+  wageType     WageType  @default(DAILY)
+  /// Yevmiye veya aylık maaş (TL, net)
+  wage         Decimal   @db.Decimal(18, 2)
+  /// Saatlik mesai ücreti (TL); boşsa mesai ücrete eklenmez
+  overtimeRate Decimal?  @db.Decimal(18, 2)
+  /// Varsayılan çalıştığı proje
+  projectId    String?
+  startDate    DateTime? @db.Date
+  active       Boolean   @default(true)
+  notes        String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  project     Project?          @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  attendances Attendance[]
+  payments    EmployeePayment[]
+
+  @@index([active, name])
+}
+
+/// Günlük puantaj: 1 = tam gün, 0,5 = yarım gün, 0 = gelmedi.
+model Attendance {
+  id            String   @id @default(cuid())
+  employeeId    String
+  projectId     String?
+  date          DateTime @db.Date
+  days          Decimal  @db.Decimal(3, 2)
+  overtimeHours Decimal  @default(0) @db.Decimal(5, 2)
+  note          String?
+  createdById   String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  employee  Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  createdBy User     @relation("AttendanceCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([employeeId, date])
+  @@index([projectId, date])
+  @@index([date])
+}
+
+enum EmployeePaymentType {
+  ADVANCE
+  SALARY
+  OTHER
+}
+
+/// Çalışana yapılan ödeme (avans, maaş / yevmiye, prim).
+model EmployeePayment {
+  id          String              @id @default(cuid())
+  employeeId  String
+  date        DateTime            @db.Date
+  type        EmployeePaymentType
+  amount      Decimal             @db.Decimal(18, 2)
+  method      PaymentMethod       @default(CASH)
+  /// Maliyetin yazıldığı proje
+  projectId   String?
+  description String?
+  createdById String
+  createdAt   DateTime            @default(now())
+  deletedAt   DateTime?
+
+  employee  Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  createdBy User     @relation("EmployeePaymentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  expense   Expense?
+
+  @@index([employeeId, date])
+}
+
+// ---------------------------------------------------------------------------
+// Çek / senet portföyü (şirket geneli)
+// ---------------------------------------------------------------------------
+
+enum ChequeDirection {
+  /// Alınan (müşteriden, başka bir firmadan)
+  RECEIVED
+  /// Verilen (tedarikçiye, taşerona)
+  GIVEN
+}
+
+enum ChequeKind {
+  CHEQUE
+  NOTE
+}
+
+enum ChequeState {
+  /// Alınan: portföyde; verilen: ödenmeyi bekliyor
+  PORTFOLIO
+  /// Alınan: bankaya tahsile verildi
+  DEPOSITED
+  /// Alınan: başkasına ciro edildi
+  ENDORSED
+  /// Alınan: tahsil edildi; verilen: ödendi
+  CLEARED
+  BOUNCED
+  /// İade / iptal
+  CANCELLED
+}
+
+model Cheque {
+  id                String          @id @default(cuid())
+  direction         ChequeDirection
+  kind              ChequeKind      @default(CHEQUE)
+  number            String?
+  bank              String?
+  branch            String?
+  /// Keşideci / borçlu (çeki yazan)
+  drawer            String?
+  /// Alınan: kimden alındı; verilen: kime verildi
+  counterparty      String
+  amount            Decimal         @db.Decimal(18, 2)
+  currency          Currency        @default(TRY)
+  issueDate         DateTime?       @db.Date
+  dueDate           DateTime        @db.Date
+  status            ChequeState     @default(PORTFOLIO)
+  statusDate        DateTime?       @db.Date
+  /// Ciro edildiyse kime
+  endorsedTo        String?
+  projectId         String?
+  /// Tahsil / ödeme banka hesabına işlendiyse o hareket
+  bankTransactionId String?         @unique
+  note              String?
+  createdById       String
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  deletedAt         DateTime?
+
+  project         Project?         @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  bankTransaction BankTransaction? @relation(fields: [bankTransactionId], references: [id], onDelete: SetNull)
+  createdBy       User             @relation("ChequeCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([direction, status, dueDate])
 }
