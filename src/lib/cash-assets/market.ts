@@ -100,7 +100,14 @@ export function parseMarketPrices(json: unknown): Map<string, MarketPrice> {
       typeof name === "string" ? marketSlug(name) : null,
     ]) {
       if (code && !out.has(code)) out.set(code, price);
+      // Yeni biçimde adlar tiresiz gelir ("GRAMALTIN"): tiresiz kısaltmayla da eşlenir.
+      const compact = code ? marketSlug(code).replace(/-/g, "") : null;
+      if (compact && !out.has(`~${compact}`)) out.set(`~${compact}`, price);
     }
+  }
+  for (const { code } of MARKET_CODES) {
+    const alias = out.get(`~${code.replace(/-/g, "")}`);
+    if (!out.has(code) && alias) out.set(code, alias);
   }
   return out;
 }
