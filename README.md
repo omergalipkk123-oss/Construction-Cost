@@ -430,9 +430,31 @@ program yine tarayıcıdan kullanılır.
 - **Kasa ve banka → Döviz ve altın**: varlık türleri (önerilenler: USD, EUR, GBP, gram / çeyrek / yarım / tam / cumhuriyet altın,
   22 ayar bilezik; ayrıca elle eklenebilir).
 - Alış ve satış hareketleri miktar × birim TL fiyatla girilir. Satış en eski alıştan düşer (FIFO); eldekinden fazla satış engellenir.
-- Güncel fiyat: döviz için en son kur (TCMB'den “Döviz kurlarını güncelle”; elle girilen fiyat daha yeniyse o), altın için elle girilen alış fiyatı.
+- Güncel fiyat: önerilen türlerde piyasa alış fiyatı internetten (finans.truncgil.com) 2 saatte bir kendiliğinden alınır; “Fiyatları güncelle”
+  düğmesi hem TCMB kurunu hem piyasa fiyatını dener. Döviz için TCMB kuru daha yeniyse o kullanılır; “Fiyat gir” ile elle de girilebilir.
 - Gösterilenler: güncel TL değeri, alış maliyeti, kâr / zarar (TL ve %), her alışın kendi kâr / zararı, satışlarda gerçekleşen kâr / zarar.
 - Yetki: banka hesaplarıyla aynı (`bank.view`, `bank.manage`).
+
+### Çek / senet
+
+- **Kasa ve banka → Çek / senet**: alınan ve verilen çek / senetler (no, banka, şube, keşideci, kimden / kime, tutar, para birimi, vade, proje).
+- Durumlar: alınan için portföyde, bankada tahsilde, ciro edildi, tahsil edildi, karşılıksız, iade; verilen için ödenecek, ödendi, karşılıksız, iade alındı.
+  Tahsil / ödemede isteğe bağlı olarak aynı para birimindeki banka hesabına hareket yazılır; durum geri alınırsa hareket silinir.
+- Satış tahsilatında alınan müşteri çekleri (Tahsilatlar ekranı) listede salt okunur görünür ve toplamlara katılır.
+- Özet: portföydeki alınan, ödenecek verilen, vadesi geçen, 30 gün içinde; 6 aylık vade takvimi.
+
+### Personel ve puantaj
+
+- **Personel**: çalışan kartı (görev, telefon, yevmiye veya aylık maaş, saatlik mesai ücreti, şantiye).
+- Günlük puantaj (telefon uyumlu): gün ve şantiye seçilir, her çalışan için tam / yarım gün / gelmedi ve mesai saati. Aylık puantaj tablosu.
+- Hakediş = gün × günlük ücret (aylık maaş ÷ 30) + mesai × saatlik ücret. Ödemeler (avans, maaş, prim) düşülür; kalan borç gösterilir.
+- Ödeme girilirken “projeye işçilik maliyeti olarak yaz” seçilirse projede ödenmiş bir harcama kaydı oluşur (ödeme silinince o da silinir).
+- Yetki: görüntüleme yönetici, şantiye şefi, muhasebe, dış muhasebeci; personel ve ödeme yönetici, muhasebe; puantaj yönetici, şantiye şefi, muhasebe.
+
+### Taksit hatırlatma
+
+- Proje → **Tahsilatlar**: geciken ve yaklaşan taksitlerde müşterinin cep telefonu varsa **WhatsApp ile hatırlat** bağlantısı;
+  hazır mesaj (bölüm, vade, kalan tutar, gecikme günü) WhatsApp'ta açılır, göndermeden önce değiştirilebilir.
 
 ### Maliyet tahmini
 

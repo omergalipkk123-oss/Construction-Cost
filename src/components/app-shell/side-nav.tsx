@@ -14,6 +14,7 @@ import {
   LandmarkIcon,
   LayoutGridIcon,
   PackageIcon,
+  UsersIcon,
   type LucideIcon,
   ReceiptTextIcon,
   SettingsIcon,
@@ -24,7 +25,16 @@ import {
 import type { Role } from "@/generated/prisma/enums";
 import { hasCapability } from "@/lib/auth/roles";
 import { PROJECT_STATUS_LABELS } from "@/lib/labels";
-import { COMPANY_MODULES, COMPANY_SECTIONS, companyKey, PROJECT_MODULES, PROJECT_SECTIONS, projectModuleHref, projectSegment, visibleTabs } from "@/lib/modules";
+import {
+  COMPANY_MODULES,
+  COMPANY_SECTIONS,
+  companyKey,
+  PROJECT_MODULES,
+  PROJECT_SECTIONS,
+  projectModuleHref,
+  projectSegment,
+  visibleTabs,
+} from "@/lib/modules";
 import { cn } from "@/lib/utils";
 import type { ShellProject } from "./types";
 
@@ -43,6 +53,7 @@ const COMPANY_ICONS: Record<string, LucideIcon> = {
   purchasing: HandshakeIcon,
   machines: TractorIcon,
   stock: PackageIcon,
+  personnel: UsersIcon,
   bank: LandmarkIcon,
   estimate: CalculatorIcon,
   payments: CalendarClockIcon,
@@ -51,13 +62,22 @@ const COMPANY_ICONS: Record<string, LucideIcon> = {
 };
 
 /** Modül anahtarının kullanıcıya açık olup olmadığı. */
-export function canSeeProjectModule(role: Role | null | undefined, key: string) {
+export function canSeeProjectModule(
+  role: Role | null | undefined,
+  key: string,
+) {
   const m = PROJECT_MODULES.find((x) => x.key === key);
-  return Boolean(m && !m.phase && (!m.capability || hasCapability(role ?? null, m.capability)));
+  return Boolean(
+    m &&
+    !m.phase &&
+    (!m.capability || hasCapability(role ?? null, m.capability)),
+  );
 }
 export function canSeeCompanyModule(role: Role, key: string) {
   const m = COMPANY_MODULES.find((x) => x.key === key);
-  return Boolean(m && !m.phase && (!m.capability || hasCapability(role, m.capability)));
+  return Boolean(
+    m && !m.phase && (!m.capability || hasCapability(role, m.capability)),
+  );
 }
 export function companyHref(key: string) {
   return COMPANY_MODULES.find((m) => m.key === key)?.href ?? "/";
@@ -93,7 +113,6 @@ function NavLink({
     >
       <Icon className="size-4 shrink-0" />
       <span className="min-w-0 flex-1 truncate">{label}</span>
-
     </Link>
   );
 }
@@ -114,7 +133,9 @@ export function SideNav({
 }) {
   const pathname = usePathname();
   const { projectId } = useParams<{ projectId?: string }>();
-  const project = projectId ? projects.find((p) => p.id === projectId) : undefined;
+  const project = projectId
+    ? projects.find((p) => p.id === projectId)
+    : undefined;
   const role = project ? projectRoles[project.id] : null;
   const activeProjectKey = projectSegment(pathname)?.key ?? null;
   const activeCompanyKey = companyKey(pathname);
@@ -128,16 +149,31 @@ export function SideNav({
         {project ? (
           <>
             <div className="mb-1.5 px-2.5">
-              <p className="truncate text-sm font-semibold" title={project.name}>
+              <p
+                className="truncate text-sm font-semibold"
+                title={project.name}
+              >
                 {project.name}
               </p>
-              <p className="text-xs text-muted-foreground">{PROJECT_STATUS_LABELS[project.status]}</p>
+              <p className="text-xs text-muted-foreground">
+                {PROJECT_STATUS_LABELS[project.status]}
+              </p>
             </div>
-            <nav className="grid grid-cols-1 gap-0.5" aria-label="Proje modülleri">
+            <nav
+              className="grid grid-cols-1 gap-0.5"
+              aria-label="Proje modülleri"
+            >
               {PROJECT_SECTIONS.map((section) => {
-                const tabs = visibleTabs(section, (k) => canSeeProjectModule(role, k), advanced, activeProjectKey);
+                const tabs = visibleTabs(
+                  section,
+                  (k) => canSeeProjectModule(role, k),
+                  advanced,
+                  activeProjectKey,
+                );
                 if (tabs.length === 0) return null;
-                const active = activeProjectKey !== null && section.tabs.some((t) => t.key === activeProjectKey);
+                const active =
+                  activeProjectKey !== null &&
+                  section.tabs.some((t) => t.key === activeProjectKey);
                 return (
                   <NavLink
                     key={section.id}
@@ -155,7 +191,11 @@ export function SideNav({
         ) : (
           <p className="rounded-md border border-dashed px-2.5 py-2 text-xs text-muted-foreground">
             Proje ekranları için üstten bir proje sekmesi açın veya{" "}
-            <Link href="/projects" className="text-primary underline" onClick={onNavigate}>
+            <Link
+              href="/projects"
+              className="text-primary underline"
+              onClick={onNavigate}
+            >
               proje listesinden
             </Link>{" "}
             seçin.
@@ -169,9 +209,16 @@ export function SideNav({
         </h2>
         <nav className="grid grid-cols-1 gap-0.5" aria-label="Şirket geneli">
           {COMPANY_SECTIONS.map((section) => {
-            const tabs = visibleTabs(section, (k) => canSeeCompanyModule(userRole, k), advanced, activeCompanyKey);
+            const tabs = visibleTabs(
+              section,
+              (k) => canSeeCompanyModule(userRole, k),
+              advanced,
+              activeCompanyKey,
+            );
             if (tabs.length === 0) return null;
-            const active = activeCompanyKey !== null && section.tabs.some((t) => t.key === activeCompanyKey);
+            const active =
+              activeCompanyKey !== null &&
+              section.tabs.some((t) => t.key === activeCompanyKey);
             return (
               <NavLink
                 key={section.id}
