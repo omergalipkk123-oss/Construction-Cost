@@ -44,5 +44,39 @@ describe("piyasa fiyatları", () => {
     });
     expect(v4.get("gram-altin")?.buying.toString()).toBe("5820.1");
     expect(v4.get("USD")?.selling?.toString()).toBe("42.2");
+    // Gerçek v4 yanıtı: kayıtlar en üstte, adlar tiresiz büyük harf
+    const live = parseMarketPrices({
+      Update_Date: "x",
+      USD: { Buying: 51.8328, Type: "Currency", Selling: 51.8418 },
+      GRA: {
+        Selling: 5963.99,
+        Type: "Gold",
+        Name: "GRAMALTIN",
+        Buying: 5960.42,
+      },
+      CEYREKALTIN: {
+        Selling: 9907,
+        Type: "Gold",
+        Name: "CEYREKALTIN",
+        Buying: 9758,
+      },
+      CUMHURIYETALTINI: {
+        Type: "Gold",
+        Name: "CUMHURIYETALTINI",
+        Buying: 40084,
+        Selling: 40505,
+      },
+      YIA: {
+        Type: "Gold",
+        Name: "22AYARBILEZIK",
+        Buying: 5462.65,
+        Selling: 5672.68,
+      },
+    });
+    expect(live.get("USD")?.buying.toString()).toBe("51.8328");
+    expect(live.get("gram-altin")?.buying.toString()).toBe("5960.42");
+    expect(live.get("ceyrek-altin")?.buying.toString()).toBe("9758");
+    expect(live.get("cumhuriyet-altini")?.buying.toString()).toBe("40084");
+    expect(live.get("22-ayar-bilezik")?.buying.toString()).toBe("5462.65");
   });
 });
